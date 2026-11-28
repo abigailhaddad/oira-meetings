@@ -8,6 +8,8 @@ import re
 from .facts import ARCHIVE_START, MANY, when
 
 HOW = "https://data-stories.abigailhaddad.com/oira/#how"
+REPO = "https://github.com/abigailhaddad/oira-meetings"
+FOOTER = f"[How this is made]({HOW}) · [Code]({REPO})"
 MAX_BULLETS = 6
 
 
@@ -151,7 +153,7 @@ def body(f: dict) -> str:
     if f["scheduled"]:
         out += ["## Scheduled", "", "Newly on the calendar. Attendees and handouts are posted after a meeting is held."]
         out += section(f, "Scheduled") + [""]
-    out += [f"*How this is made, and past editions: {HOW}*"]
+    out += [FOOTER]
     return "\n".join(out).strip() + "\n"
 
 

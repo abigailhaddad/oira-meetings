@@ -78,6 +78,9 @@ def test_compute_new_updated_first_and_orgs():
     assert subj == "OIRA meetings: week of November 23, 2026"
     assert body.startswith("This week's OIRA postings include 3 meetings on DHS/CISA's Rule R1")
     assert "## Held" in body and "## Scheduled" in body and render.HOW in body
+    assert body.rstrip().splitlines()[-1] == render.FOOTER   # one footer line, last
+    assert render.FOOTER == ("[How this is made](https://data-stories.abigailhaddad.com/oira/#how) · "
+                             "[Code](https://github.com/abigailhaddad/oira-meetings)")
     assert render.style_problems(f, subj, body) == []
 
 
