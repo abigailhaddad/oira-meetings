@@ -1,4 +1,4 @@
-"""Build (and optionally send) the OIRA meetings email.
+"""Build (and optionally send) this topic's weekly email (topic name and all wording: text.yaml).
 
     python -m oira_digest.run --mode dry-run                      # this week's edition, files in out/ only
     python -m oira_digest.run --week 2026-11-23 --mode draft --example --preview-to you@example.org
@@ -19,6 +19,7 @@ import sys
 from pathlib import Path
 
 from . import data, facts, posts, render
+from .text import t
 
 
 def log(x) -> None:
@@ -87,7 +88,7 @@ def main(argv=None) -> int:
     if a.mode == "dry-run":
         return 0
     from topic_mail import send
-    subj = ("[Example] " if a.example else "") + e["subject"]
+    subj = (t("example_prefix") if a.example else "") + e["subject"]
     edition = p["week"].isoformat() + ("-example" if a.example else "")
     r = send(posts.TOPIC, subj[:250], e["body"], edition=edition, mode=a.mode, preview_to=a.preview_to or None)
     log({"topic": posts.TOPIC, "edition": edition, **{x: r.get(x) for x in ("action", "id", "status")}})

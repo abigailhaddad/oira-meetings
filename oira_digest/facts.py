@@ -11,7 +11,6 @@ import re
 
 import pandas as pd
 
-ARCHIVE_START = "January 20, 2025"   # the dataset's first meeting month starts here
 BASE_URL = "https://www.reginfo.gov"
 MANY = 3          # a rule with at least this many meetings in the week can lead
 LATE_DAYS = 14    # a held meeting first posted with its attendees this many days after it took place

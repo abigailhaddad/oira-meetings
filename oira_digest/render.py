@@ -5,11 +5,11 @@ from __future__ import annotations
 import datetime as dt
 import re
 
-from .facts import ARCHIVE_START, MANY, when
+from .facts import MANY, when
+from .text import HOW, TOPIC, YAML, count, t
 
-HOW = "https://data-stories.abigailhaddad.com/oira/#how"
-REPO = "https://github.com/abigailhaddad/oira-meetings"
-FOOTER = f"[How this is made]({HOW}) · [Code]({REPO})"
+ARCHIVE_START = YAML["archive_start"]
+FOOTER = t("footer", how=HOW, repo=YAML["repo_url"])
 MAX_BULLETS = 6
 
 
@@ -34,11 +34,7 @@ def week_label(week: dt.date) -> str:
 
 
 def subject(week: dt.date) -> str:
-    return f"OIRA meetings: week of {week_label(week)}"
-
-
-def plural(n: int, word: str) -> str:
-    return f"{n} {word}" + ("" if n == 1 else "s")
+    return t("subject", topic=TOPIC, week=week_label(week))
 
 
 def lead(f: dict) -> tuple[str, str | None]:
@@ -47,24 +43,22 @@ def lead(f: dict) -> tuple[str, str | None]:
     top = rules[0] if rules else None
     if top and top["week"] >= MANY:
         alone = len(rules) == 1 or rules[1]["week"] < top["week"]
-        s = (f"This week's OIRA postings include {top['week']} meetings on {top['agency']}'s {esc(top['title'])}"
-             + (", more than any other rule" if alone else "")
-             + ("; they are its first on record." if top["first"] else "."))
+        s = t("lead_many", n=top["week"], agency=top["agency"], title=esc(top["title"]),
+              alone=t("lead_many_alone") if alone else "", first=t("lead_many_first") if top["first"] else "")
         return s, top["rin"]
     firsts = [r for r in rules if r["first"]]
     if firsts:
         r = firsts[0]
         who = sorted({x["requestor"] for x in r["meetings"] if x["requestor"]})
-        by = f", requested by {esc(who[0])}" if len(who) == 1 else ""
-        return f"{esc(r['title'])} ({r['agency']}) is on OIRA's meeting calendar for the first time on record{by}.", r["rin"]
+        by = t("lead_first_by", who=esc(who[0])) if len(who) == 1 else ""
+        return t("lead_first", title=esc(r["title"]), agency=r["agency"], by=by), r["rin"]
     if f["multi_orgs"]:
         o = f["multi_orgs"][0]
         titles = list(o["rules"].values())
-        return (f"{esc(o['name'])} has meetings on more than one rule this week, among them "
-                f"{esc(titles[0])} and {esc(titles[1])}."), None
+        return t("lead_multi_org", name=esc(o["name"]), a=esc(titles[0]), b=esc(titles[1])), None
     if top:
         x = top["meetings"][0]
-        return f"A quiet week at OIRA: the newest posting is {esc(x['requestor'])} on {esc(top['title'])} ({top['agency']}).", top["rin"]
+        return t("lead_quiet", requestor=esc(x["requestor"]), title=esc(top["title"]), agency=top["agency"]), top["rin"]
     return "", None
 
 
@@ -72,62 +66,61 @@ def bullets(f: dict, lead_rin: str | None) -> list[str]:
     out = []
     for r in f["rules"]:
         if r["week"] >= 2 and r["rin"] != lead_rin:
-            out.append(f"{esc(r['title'])} ({r['agency']}): {plural(r['week'], 'meeting')} in this week's postings, "
-                       f"{r['total']} listed since {ARCHIVE_START}.")
+            out.append(t("bullet_rule_week", title=esc(r["title"]), agency=r["agency"], meetings=count("meetings", r["week"]),
+                         total=r["total"], start=ARCHIVE_START))
     out = out[:3]
     if f["rules"] and f["rules"][0]["rin"] == lead_rin and f["rules"][0]["week"] >= MANY:
         r = f["rules"][0]
-        out.insert(0, f"Reginfo.gov lists {r['total']} meetings on it since {ARCHIVE_START}." if r["total"] > r["week"]
-                   else f"Reginfo.gov lists no other meetings on it since {ARCHIVE_START}.")
+        out.insert(0, t("bullet_lead_total", total=r["total"], start=ARCHIVE_START) if r["total"] > r["week"]
+                   else t("bullet_lead_no_other", start=ARCHIVE_START))
     firsts = [r for r in f["rules"] if r["first"] and r["rin"] != lead_rin]
     if firsts:
         names = "; ".join(f"{esc(r['title'])} ({r['agency']})" for r in firsts[:4])
-        more = f"; and {len(firsts) - 4} more" if len(firsts) > 4 else ""
-        out.append(f"First meetings on record: {names}{more}.")
+        more = t("bullet_firsts_more", n=len(firsts) - 4) if len(firsts) > 4 else ""
+        out.append(t("bullet_firsts", names=names, more=more))
     for o in f["multi_orgs"][:3]:
         titles = "; ".join(esc(t) for t in list(o["rules"].values())[:4])
-        out.append(f"{esc(o['name'])}: meetings on {len(o['rules'])} rules ({titles}).")
+        out.append(t("bullet_multi_org", name=esc(o["name"]), n=len(o["rules"]), titles=titles))
     for x in f["no_shows"][:2]:
-        out.append(f"No show: {esc(x['requestor'])}, on {esc(x['rule_title'])} ({short_date(x['when'])}).")
+        out.append(t("bullet_no_show", requestor=esc(x["requestor"]), title=esc(x["rule_title"]), date=short_date(x["when"])))
     for x in sorted(f["late"], key=lambda x: -x["days"])[:2]:
-        out.append(f"Posted late: the {short_date(x['when'])} meeting on {esc(x['rule_title'])}, requested by "
-                   f"{esc(x['requestor'])}, appeared with its attendee list only this week, {x['days']} days after it "
-                   f"took place.")
+        out.append(t("bullet_late", date=short_date(x["when"]), title=esc(x["rule_title"]), requestor=esc(x["requestor"]),
+                     days=x["days"]))
     return out[:MAX_BULLETS]
 
 
 def rule_head(r: dict) -> str:
-    return f"**[{esc(r['title'])}]({r['url']})** · {r['agency']} · RIN {r['rin']} · {r['stage']}"
+    return t("rule_head", title=esc(r["title"]), url=r["url"], agency=r["agency"], rin=r["rin"], stage=r["stage"])
 
 
 def held_line(x: dict) -> str:
     parts = [f"[{short_when(x['when'])}]({x['url']})"]
-    req = f"requested by {esc(x['requestor'])}" if x["requestor"] else "no requestor listed"
+    req = t("requested_by", requestor=esc(x["requestor"])) if x["requestor"] else t("no_requestor")
     if x["requestor_client"]:
-        req += f" (for {esc(x['requestor_client'])})"
+        req += t("for_client", client=esc(x["requestor_client"]))
     parts.append(req)
     if x["status"] == "No Show":
-        parts.append("marked No Show")
+        parts.append(t("marked_no_show"))
     who = []
     if x["outside"]:
-        who.append("attending: " + ", ".join(esc(o) for o in x["outside"]))
+        who.append(t("attending", orgs=", ".join(esc(o) for o in x["outside"])))
     if x["individuals"]:
-        who.append(plural(x["individuals"], "attendee") + " with affiliation self or none")
+        who.append(count("individuals", x["individuals"]))
     if x["federal"]:
-        who.append("federal: " + ", ".join(esc(o) for o in x["federal"]))
+        who.append(t("federal", orgs=", ".join(esc(o) for o in x["federal"])))
     if who:
         parts.append("; ".join(who))
     elif x["status"] != "No Show":
-        parts.append("no attendees listed")
+        parts.append(t("no_attendees"))
     if x["handouts"]:
-        parts.append("handouts: " + ", ".join(f"[{esc(h['title'])}]({h['url']})" for h in x["handouts"]))
+        parts.append(t("handouts", links=", ".join(f"[{esc(h['title'])}]({h['url']})" for h in x["handouts"])))
     return "- " + " · ".join(parts)
 
 
 def scheduled_line(x: dict) -> str:
-    req = f"requested by {esc(x['requestor'])}" if x["requestor"] else "no requestor listed"
+    req = t("requested_by", requestor=esc(x["requestor"])) if x["requestor"] else t("no_requestor")
     if x["requestor_client"]:
-        req += f" (for {esc(x['requestor_client'])})"
+        req += t("for_client", client=esc(x["requestor_client"]))
     return f"- [{short_when(x['when'])}]({x['url']}) · {req}"
 
 
@@ -149,9 +142,9 @@ def body(f: dict) -> str:
     if bl:
         out += [f"- {b}" for b in bl] + [""]
     if f["held"]:
-        out += ["## Held", "", "Meetings whose attendee lists or handouts were posted this week."] + section(f, "Held") + [""]
+        out += [t("held_heading"), "", t("held_intro")] + section(f, "Held") + [""]
     if f["scheduled"]:
-        out += ["## Scheduled", "", "Newly on the calendar. Attendees and handouts are posted after a meeting is held."]
+        out += [t("scheduled_heading"), "", t("scheduled_intro")]
         out += section(f, "Scheduled") + [""]
     out += [FOOTER]
     return "\n".join(out).strip() + "\n"

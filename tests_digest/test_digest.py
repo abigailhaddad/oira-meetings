@@ -4,6 +4,7 @@ import datetime as dt
 import pandas as pd
 
 from oira_digest import data, facts, posts, render
+from oira_digest.text import TOPIC
 
 UTC = dt.timezone.utc
 
@@ -75,7 +76,7 @@ def test_compute_new_updated_first_and_orgs():
     assert [x["meeting_id"] for x in f["no_shows"]] == ["5"]
     subj = render.subject(dt.date(2026, 11, 23))
     body = render.body(f)
-    assert subj == "OIRA meetings: week of November 23, 2026"
+    assert subj == f"{TOPIC}: week of November 23, 2026"
     assert body.startswith("This week's OIRA postings include 3 meetings on DHS/CISA's Rule R1")
     assert "## Held" in body and "## Scheduled" in body and render.HOW in body
     assert body.rstrip().splitlines()[-1] == render.FOOTER   # one footer line, last
@@ -92,9 +93,9 @@ def test_unchanged_week_is_empty():
 
 def test_style_catches_counts():
     f = {"rules": [], "multi_orgs": [], "meetings": []}
-    assert render.style_problems(f, "OIRA meetings: 12 new", "x\n\n" + render.HOW)
-    assert render.style_problems(f, "OIRA meetings: week of November 23, 2026", "3 rules and 4 groups\n" + render.HOW)
-    assert render.style_problems(f, "OIRA meetings: week of November 23, 2026", "x\n## Top 5\n" + render.HOW)
+    assert render.style_problems(f, f"{TOPIC}: 12 new", "x\n\n" + render.HOW)
+    assert render.style_problems(f, f"{TOPIC}: week of November 23, 2026", "3 rules and 4 groups\n" + render.HOW)
+    assert render.style_problems(f, f"{TOPIC}: week of November 23, 2026", "x\n## Top 5\n" + render.HOW)
 
 
 def test_markdown_escaping():
@@ -102,7 +103,7 @@ def test_markdown_escaping():
 
 
 def test_post_front_matter(tmp_path):
-    p = posts.write_post(tmp_path, "2026-11-23", 'OIRA meetings: "x"', "body\n", sent_at="2026-11-25T23:00:00Z")
+    p = posts.write_post(tmp_path, "2026-11-23", f'{TOPIC}: "x"', "body\n", sent_at="2026-11-25T23:00:00Z")
     assert p == tmp_path / "posts" / "oira" / "2026-11-23.md"
     t = p.read_text()
-    assert t.startswith('---\ntopic: "OIRA meetings"\nslug: oira\nweek: 2026-11-23\nsubject: "OIRA meetings: \\"x\\""\n')
+    assert t.startswith(f'---\ntopic: "{TOPIC}"\nslug: oira\nweek: 2026-11-23\nsubject: "{TOPIC}: \\"x\\""\n')

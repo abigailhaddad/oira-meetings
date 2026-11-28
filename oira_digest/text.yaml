@@ -1,0 +1,53 @@
+# Every word the OIRA meetings email (and its post on data-stories.abigailhaddad.com) shows a reader, in one place.
+# Code decides what to show and fills the {placeholders}; edit the words here only.
+#
+# topic         the Buttondown tag, exactly; also the post's front-matter topic and the start of the subject
+# how_url       the methods page every email links to (the style check requires it)
+# archive_start the date the dataset's first meeting month starts; bullets say "since" it
+# Lists of two are [one, many] for a count.
+
+topic: OIRA meetings
+how_url: https://data-stories.abigailhaddad.com/oira/#how
+repo_url: https://github.com/abigailhaddad/oira-meetings
+archive_start: January 20, 2025
+
+text:
+  subject: "{topic}: week of {week}"
+  example_prefix: "[Example] "
+
+  lead_many: "This week's OIRA postings include {n} meetings on {agency}'s {title}{alone}{first}."
+  lead_many_alone: ", more than any other rule"
+  lead_many_first: "; they are its first on record"
+  lead_first: "{title} ({agency}) is on OIRA's meeting calendar for the first time on record{by}."
+  lead_first_by: ", requested by {who}"
+  lead_multi_org: "{name} has meetings on more than one rule this week, among them {a} and {b}."
+  lead_quiet: "A quiet week at OIRA: the newest posting is {requestor} on {title} ({agency})."
+
+  bullet_rule_week: "{title} ({agency}): {meetings} in this week's postings, {total} listed since {start}."
+  meetings: ["{n} meeting", "{n} meetings"]
+  bullet_lead_total: "Reginfo.gov lists {total} meetings on it since {start}."
+  bullet_lead_no_other: "Reginfo.gov lists no other meetings on it since {start}."
+  bullet_firsts: "First meetings on record: {names}{more}."
+  bullet_firsts_more: "; and {n} more"
+  bullet_multi_org: "{name}: meetings on {n} rules ({titles})."
+  bullet_no_show: "No show: {requestor}, on {title} ({date})."
+  bullet_late: >-
+    Posted late: the {date} meeting on {title}, requested by {requestor}, appeared with its attendee list only this
+    week, {days} days after it took place.
+
+  rule_head: "**[{title}]({url})** · {agency} · RIN {rin} · {stage}"
+  requested_by: "requested by {requestor}"
+  no_requestor: no requestor listed
+  for_client: " (for {client})"
+  marked_no_show: marked No Show
+  attending: "attending: {orgs}"
+  individuals: ["{n} attendee with affiliation self or none", "{n} attendees with affiliation self or none"]
+  federal: "federal: {orgs}"
+  no_attendees: no attendees listed
+  handouts: "handouts: {links}"
+
+  held_heading: "## Held"
+  held_intro: Meetings whose attendee lists or handouts were posted this week.
+  scheduled_heading: "## Scheduled"
+  scheduled_intro: Newly on the calendar. Attendees and handouts are posted after a meeting is held.
+  footer: "[How this is made]({how}) · [Code]({repo})"

@@ -16,6 +16,7 @@ Unofficial; not affiliated with OMB, OIRA, GSA or reginfo.gov. It reads public p
 
 - Weekly refresh: [.github/workflows/refresh.yml](.github/workflows/refresh.yml) runs [scripts/refresh.py](scripts/refresh.py)
 - Email: [.github/workflows/oira_digest.yml](.github/workflows/oira_digest.yml) runs [oira_digest/](oira_digest/)
+- Email wording (topic name, subject, headings, every sentence): [oira_digest/text.yaml](oira_digest/text.yaml)
 - Columns: [docs/data_dictionary.md](docs/data_dictionary.md)
 - Original backfill and its checks: [scripts/](scripts/), [FINDINGS.md](FINDINGS.md), [PROOF.md](PROOF.md)
 - Operator notes: [HANDOFF.md](HANDOFF.md)
