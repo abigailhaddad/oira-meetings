@@ -9,7 +9,7 @@ document_id; rows outside the window, and rows the site no longer lists, are kep
 uploading if a month fails, if the site returns nothing for a window that had meetings, or if it would
 shrink the dataset.
 """
-import calendar, csv, datetime, glob, hashlib, json, os, subprocess, sys
+import calendar, csv, datetime, glob, hashlib, json, os, subprocess, sys, time
 import pandas as pd
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -38,6 +38,28 @@ def merge_attendees(old, new, new_meeting_ids):
     """Attendees have no key of their own: replace every row of each meeting the new run covered."""
     kept = old[~old["meeting_id"].isin(set(new_meeting_ids))]
     return pd.concat([new, kept], ignore_index=True)
+
+
+def _transient(e):
+    """A rate limit, a server error, or a dropped connection: worth another try."""
+    status = getattr(getattr(e, "response", None), "status_code", None)
+    if status is not None:
+        return status in (408, 429, 500, 502, 503, 504)
+    return isinstance(e, (ConnectionError, TimeoutError)) or any(
+        c.__name__ in ("TransportError", "ConnectionError", "Timeout") for c in type(e).__mro__)
+
+
+def hf_retry(fn, *args, tries=4, wait=10, **kwargs):
+    """fn(*args, **kwargs), tried up to `tries` times on transient errors (wait, 2*wait, 4*wait seconds apart).
+    huggingface_hub retries its file uploads but not the final commit call itself."""
+    for attempt in range(tries):
+        try:
+            return fn(*args, **kwargs)
+        except Exception as e:
+            if attempt == tries - 1 or not _transient(e):
+                raise
+            print(f"Hugging Face: {e} (try {attempt + 1} of {tries}); retrying", flush=True)
+            time.sleep(wait * 2 ** attempt)
 
 
 def run(args):
@@ -153,7 +175,7 @@ def main():
             for n in ("meetings", "attendees", "documents")]
     adds += [CommitOperationAdd(path_in_repo=rel, path_or_fileobj=src) for rel, src in ops]
     adds.append(CommitOperationAdd(path_in_repo="README.md", path_or_fileobj=card_path))
-    HfApi().create_commit(repo_id=REPO, repo_type="dataset", operations=adds,
+    hf_retry(HfApi().create_commit, repo_id=REPO, repo_type="dataset", operations=adds,
                           commit_message=f"Refresh {today}: +{added_m} meetings, {changed_m} changed, {len(ops)} files")
 
 

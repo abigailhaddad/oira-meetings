@@ -33,3 +33,38 @@ def test_card_counts_come_from_the_tables():
     assert "3 meetings" in c and "3 attendee rows" in c and "list none (1)" in c
     assert "1 listings are byte-identical" in c and "extracted text for 1 of them" in c
     assert "2 handouts have no extracted text" in c and "last read on 2026-11-15" in c
+
+
+def test_hf_retry_retries_transient_errors_only(monkeypatch):
+    import httpx
+    import pytest
+    from huggingface_hub.errors import HfHubHTTPError
+    monkeypatch.setattr(refresh.time, "sleep", lambda s: None)
+
+    def failing(status, n):
+        calls = []
+        def fn():
+            calls.append(1)
+            if len(calls) <= n:
+                resp = httpx.Response(status, request=httpx.Request("POST", "https://huggingface.co/x"))
+                raise HfHubHTTPError(str(status), response=resp)
+            return "ok"
+        return fn, calls
+
+    fn, calls = failing(502, 2)
+    assert refresh.hf_retry(fn) == "ok" and len(calls) == 3
+    fn, calls = failing(429, 9)
+    with pytest.raises(HfHubHTTPError):
+        refresh.hf_retry(fn)
+    assert len(calls) == 4
+    fn, calls = failing(403, 9)
+    with pytest.raises(HfHubHTTPError):
+        refresh.hf_retry(fn)
+    assert len(calls) == 1
+    tries = []
+    def drops():
+        tries.append(1)
+        if len(tries) == 1:
+            raise httpx.ReadTimeout("slow")
+        return "ok"
+    assert refresh.hf_retry(drops) == "ok" and len(tries) == 2
