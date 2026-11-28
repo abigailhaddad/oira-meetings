@@ -1,0 +1,5 @@
+pandas==3.0.1
+pyarrow==23.0.1
+huggingface_hub==1.4.1
+pytest
+topic-mail @ git+https://github.com/abigailhaddad/topic-mail

@@ -1,0 +1,101 @@
+"""Build (and optionally send) the OIRA meetings email.
+
+    python -m oira_digest.run --mode dry-run                      # this week's edition, files in out/ only
+    python -m oira_digest.run --week 2026-11-23 --mode draft --example --preview-to you@example.org
+
+The week is the Monday of the newest Hugging Face revision (the weekly refresh commits one only when something
+changed). --week builds an earlier week from the revisions as they stood at the end of that week.
+
+Scheduled runs (--scheduled) do nothing unless the newest revision was committed this week (UTC) and the week has no
+post in posts/oira/ yet; a week with no newly posted meetings sends nothing. mode=send is refused for anything but
+that: an --example, a --week, or a manual run. No AI is used.
+"""
+from __future__ import annotations
+
+import argparse
+import datetime as dt
+import json
+import sys
+from pathlib import Path
+
+from . import data, facts, posts, render
+
+
+def log(x) -> None:
+    print(json.dumps(x, default=str), file=sys.stderr)
+
+
+def build(cs: list[dict], sent: list[dict]) -> dict:
+    p = data.pick(cs, sent)
+    cur, base = data.load(p["head"]["rev"]), data.load(p["base"]["rev"])
+    f = facts.compute(cur, base, p["head"]["at"].date())
+    subj = render.subject(p["week"])
+    text = render.body(f) if f["meetings"] else ""
+    return {"pick": p, "facts": f, "subject": subj, "body": text,
+            "problems": render.style_problems(f, subj, text) if text else []}
+
+
+def main(argv=None) -> int:
+    ap = argparse.ArgumentParser(prog="oira-digest")
+    ap.add_argument("--week", help="Monday of an earlier week to build (default: the newest revision's week)")
+    ap.add_argument("--mode", choices=["dry-run", "draft", "send"], default="dry-run")
+    ap.add_argument("--scheduled", action="store_true", help="scheduled-job rules (the only way mode=send runs)")
+    ap.add_argument("--out", type=Path, default=Path("out"))
+    ap.add_argument("--root", type=Path, default=Path("."), help="repo root holding posts/ and oira_digest/sent.json")
+    ap.add_argument("--preview-to", action="append", default=[])
+    ap.add_argument("--example", action="store_true", help="label the draft as an example (subject and edition)")
+    a = ap.parse_args(argv)
+    if a.preview_to and a.mode != "draft":
+        ap.error("--preview-to needs --mode draft")
+    if a.mode == "send" and (a.example or a.week or not a.scheduled):
+        ap.error("send only runs as the scheduled job (--scheduled, no --week, no --example)")
+
+    cs = data.commits()
+    if a.week:
+        end = dt.datetime.combine(dt.date.fromisoformat(a.week) + dt.timedelta(days=7), dt.time(0), dt.timezone.utc)
+        cs = [c for c in cs if c["at"] < end]
+    sent = data.read_sent(a.root)
+    week = data.monday(cs[0]["at"].date())
+    if a.week and week.isoformat() != a.week:
+        log({"nothing_to_do": f"no dataset revision in the week of {a.week} (newest before it: {cs[0]['at']})"})
+        return 1
+    if a.scheduled:
+        this = data.monday(dt.datetime.now(dt.timezone.utc).date())
+        if week != this:
+            log({"nothing_to_do": f"newest revision {cs[0]['rev'][:10]} is from {cs[0]['at']:%Y-%m-%d}, before this week ({this})"})
+            return 0
+        if posts.post_path(a.root, week.isoformat()).exists():
+            log({"nothing_to_do": f"week {week} already posted"})
+            return 0
+
+    e = build(cs, sent)
+    p, f = e["pick"], e["facts"]
+    log({"week": p["week"], "head": [p["head"]["rev"][:10], p["head"]["at"], p["head"]["title"]],
+         "base": [p["base"]["rev"][:10], p["base"]["at"], p["base"]["title"]], "base_rule": p["base_rule"],
+         "new_meetings": f["n_new"], "updated_meetings": f["n_updated"], "rules": len(f["rules"])})
+    a.out.mkdir(parents=True, exist_ok=True)
+    stem = f"{p['week']}_oira"
+    (a.out / f"{stem}_facts.json").write_text(json.dumps({**f, "pick": p}, indent=1, default=str))
+    if not f["meetings"]:
+        log({"quiet_week": "no newly posted meetings; nothing written or sent"})
+        return 0
+    (a.out / f"{stem}.md").write_text(e["subject"] + "\n\n" + e["body"])
+    if e["problems"]:
+        log({"style_problems": e["problems"]})
+        return 1
+    log({"subject": e["subject"], "file": str(a.out / f"{stem}.md")})
+    if a.mode == "dry-run":
+        return 0
+    from topic_mail import send
+    subj = ("[Example] " if a.example else "") + e["subject"]
+    edition = p["week"].isoformat() + ("-example" if a.example else "")
+    r = send(posts.TOPIC, subj[:250], e["body"], edition=edition, mode=a.mode, preview_to=a.preview_to or None)
+    log({"topic": posts.TOPIC, "edition": edition, **{x: r.get(x) for x in ("action", "id", "status")}})
+    if a.mode == "send" and posts.was_sent(r):
+        log({"post": str(posts.write_post(a.root, p["week"].isoformat(), e["subject"], e["body"]))})
+        data.record_sent(a.root, p["week"].isoformat(), p["head"]["rev"], p["base"]["rev"])
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
