@@ -22,6 +22,8 @@ Unofficial; not affiliated with OMB, OIRA, GSA or reginfo.gov. It reads public p
 
 ## Running locally
 
+The refresh also needs `pdftotext` and `pdfinfo` (poppler). Its dry run rewrites the window's files in `data/`; run `git checkout data/` afterwards.
+
 ```bash
 pip install -r requirements.txt -r requirements-digest.txt
 python scripts/refresh.py --dry-run          # everything but the upload
