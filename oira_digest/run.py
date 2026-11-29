@@ -7,8 +7,9 @@ The week is the Monday of the newest Hugging Face revision (the weekly refresh c
 changed). --week builds an earlier week from the revisions as they stood at the end of that week.
 
 Scheduled runs (--scheduled) do nothing unless the newest revision was committed this week (UTC) and the week has no
-post in posts/oira/ yet; a week with no newly posted meetings sends nothing. mode=send is refused for anything but
-that: an --example, a --week, or a manual run. No AI is used.
+post in posts/oira/ yet; a week with no newly posted meetings sends nothing (OIRA's review queue alone never sends
+one). If reginfo.gov's review XML can't be read, the email goes out without the review sections (reviews.py).
+mode=send is refused for anything but that: an --example, a --week, or a manual run. No AI is used.
 """
 from __future__ import annotations
 
@@ -20,7 +21,7 @@ from pathlib import Path
 
 from topic_mail import posts
 
-from . import data, facts, render
+from . import data, facts, render, reviews
 from .text import AGENCIES, SLUG, TOPIC, t
 
 
@@ -32,9 +33,11 @@ def build(cs: list[dict], sent: list[dict]) -> dict:
     p = data.pick(cs, sent)
     cur, base = data.load(p["head"]["rev"]), data.load(p["base"]["rev"])
     f = facts.compute(cur, base, p["head"]["at"].date())
+    rv, rv_log = reviews.load(p["week"]) if f["meetings"] else (None, {"reviews": "not read: no meetings this week"})
+    log(rv_log)   # reviews_omitted: the email goes out without the review sections
     subj = render.subject(p["week"])
-    text = render.body(f) if f["meetings"] else ""
-    return {"pick": p, "facts": f, "subject": subj, "body": text,
+    text = render.body(f, rv) if f["meetings"] else ""
+    return {"pick": p, "facts": f, "reviews": rv, "subject": subj, "body": text,
             "problems": render.style_problems(f, subj, text) if text else []}
 
 
@@ -76,12 +79,14 @@ def main(argv=None) -> int:
     log({"week": p["week"], "head": [p["head"]["rev"][:10], p["head"]["at"], p["head"]["title"]],
          "base": [p["base"]["rev"][:10], p["base"]["at"], p["base"]["title"]], "base_rule": p["base_rule"],
          "new_meetings": f["n_new"], "updated_meetings": f["n_updated"], "rules": len(f["rules"])})
-    unnamed = sorted({r["agency"] for r in f["rules"] if r["agency_code"] not in AGENCIES})
+    rv = e["reviews"] or {}
+    unnamed = sorted({r["agency"] for r in f["rules"] + rv.get("arrived", []) + rv.get("cleared", [])
+                      if r["agency_code"] not in AGENCIES})
     if unnamed:   # shown by the data's acronym instead; rerun scripts/agency_names.py
         log({"agencies_not_in_agencies_yaml": unnamed})
     a.out.mkdir(parents=True, exist_ok=True)
     stem = f"{p['week']}_oira"
-    (a.out / f"{stem}_facts.json").write_text(json.dumps({**f, "pick": p}, indent=1, default=str))
+    (a.out / f"{stem}_facts.json").write_text(json.dumps({**f, "pick": p, "reviews": e["reviews"]}, indent=1, default=str))
     if not f["meetings"]:
         log({"quiet_week": "no newly posted meetings; nothing written or sent"})
         return 0

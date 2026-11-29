@@ -4,11 +4,22 @@
 # topic         the Buttondown tag, exactly; also the post's front-matter topic and the start of the subject
 # repo_url      this repo, for the footer's Code link (the footer line itself is topic-mail's)
 # archive_start the date the dataset's first meeting month starts; bullets say "since" it
+# conclusions   OIRA's conclusion (the review XML's DECISION) in plain words; a value not listed is shown as OIRA wrote it
 # Lists of two are [one, many] for a count.
 
 topic: OIRA meetings
 repo_url: https://github.com/abigailhaddad/oira-meetings
 archive_start: January 20, 2025
+
+conclusions:
+  Consistent with Change: cleared with changes
+  Consistent without Change: cleared without changes
+  Withdrawn: withdrawn from review
+  Returned for Reconsideration: returned to the agency for reconsideration
+  Statutory or Judicial Deadline: concluded because of a statutory or judicial deadline
+  Emergency: concluded because of an emergency
+  Improperly Submitted: improperly submitted
+  Exempt from Executive Order: exempt from the executive order
 
 text:
   subject: "{topic}: week of {week}"
@@ -62,3 +73,14 @@ text:
   held_intro: Meetings whose attendee lists or handouts were posted this week.
   scheduled_heading: "## Scheduled"
   scheduled_intro: Newly on the calendar. Attendees and handouts are posted after a meeting is held.
+
+  # OIRA's review queue (oira_digest/reviews.py): the week before the email's week, from reginfo.gov's review XML.
+  arrived_heading: "## Arrived for review"
+  arrived_intro: "Rules OIRA received for review under Executive Order 12866 between {start} and {end}."
+  cleared_heading: "## Cleared review"
+  cleared_intro: "Rules whose OIRA review concluded between {start} and {end}, with OIRA's conclusion."
+  review_link: "[{rin}]({url}) {title}"
+  review_es: economically significant
+  review_major: major rule
+  reviews_none: OIRA's files list none.
+  reviews_more: "{n} more on [reginfo.gov's regulatory review page]({url})."

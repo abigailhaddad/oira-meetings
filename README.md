@@ -17,6 +17,7 @@ Unofficial; not affiliated with OMB, OIRA, GSA or reginfo.gov. It reads public p
 - Weekly refresh: [.github/workflows/refresh.yml](.github/workflows/refresh.yml) runs [scripts/refresh.py](scripts/refresh.py)
 - Email: [.github/workflows/oira_digest.yml](.github/workflows/oira_digest.yml) runs [oira_digest/](oira_digest/)
 - Email wording (topic name, subject, headings, every sentence): [oira_digest/text.yaml](oira_digest/text.yaml); the footer line comes from [topic-mail](https://github.com/abigailhaddad/topic-mail)
+- OIRA's review queue in the email (rules arriving at and clearing review): reginfo.gov's EO 12866 review XML, read by [oira_digest/reviews.py](oira_digest/reviews.py)
 - Agency names in the email: OIRA's own, from reginfo.gov's meeting search page, in [oira_digest/agencies.yaml](oira_digest/agencies.yaml) (refresh with [scripts/agency_names.py](scripts/agency_names.py))
 - Columns: [docs/data_dictionary.md](docs/data_dictionary.md)
 - Original backfill and its checks: [scripts/](scripts/), [FINDINGS.md](FINDINGS.md), [PROOF.md](PROOF.md)

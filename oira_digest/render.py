@@ -6,11 +6,13 @@ import datetime as dt
 import re
 
 from .facts import MANY, norm_org, when
+from .reviews import MAX_OTHER, REVIEW_PAGE
 from topic_mail import footer
 
 from .text import AGENCIES, HOW, TOPIC, YAML, count, t
 
 ARCHIVE_START = YAML["archive_start"]
+CONCLUSIONS = YAML["conclusions"]
 FOOTER = footer(HOW, YAML["repo_url"], claude=False)   # code-only topic: no Claude text
 MAX_BULLETS = 6
 MAX_NAMES = 3      # requestors named in the lead; more become "and others"
@@ -177,7 +179,39 @@ def section(f: dict, status: str) -> list[str]:
     return out
 
 
-def body(f: dict) -> str:
+def day(d: dt.date) -> str:
+    return f"{d:%B} {d.day}"
+
+
+def review_line(r: dict, cleared: bool) -> str:
+    """[RIN](search link) title · agency · stage · flags · (cleared) OIRA's conclusion in plain words."""
+    parts = [t("review_link", rin=r["rin"], url=r["url"], title=esc(r["title"])), agency_name(r, short=True),
+             esc(r["stage"])]
+    if r["es"]:
+        parts.append(t("review_es"))
+    if r["major"]:
+        parts.append(t("review_major"))
+    if cleared and r["decision"]:
+        parts.append(esc(CONCLUSIONS.get(r["decision"], r["decision"])))
+    return "- " + " · ".join(parts)
+
+
+def review_section(rv: dict, which: str, heading: str, intro: str) -> list[str]:
+    """Every flagged review, then at most MAX_OTHER others; the rest are counted and linked to reginfo.gov."""
+    rs = rv[which]
+    out = [t(heading), "", t(intro, start=day(rv["start"]), end=day(rv["end"])), ""]
+    if not rs:
+        return out + [t("reviews_none"), ""]
+    shown = [r for r in rs if r["flag"]]
+    shown += [r for r in rs if not r["flag"]][:MAX_OTHER]
+    out += [review_line(r, which == "cleared") for r in shown]
+    if len(rs) > len(shown):
+        out += ["", t("reviews_more", n=len(rs) - len(shown), url=REVIEW_PAGE)]
+    return out + [""]
+
+
+def body(f: dict, rv: dict | None = None) -> str:
+    """rv: reviews.compute()'s result, or None when OIRA's review files couldn't be read (no review sections)."""
     text, rin = lead(f)
     out = [text, ""]
     bl = bullets(f, rin)
@@ -188,6 +222,9 @@ def body(f: dict) -> str:
     if f["scheduled"]:
         out += [t("scheduled_heading"), "", t("scheduled_intro")]
         out += section(f, "Scheduled") + [""]
+    if rv:
+        out += review_section(rv, "arrived", "arrived_heading", "arrived_intro")
+        out += review_section(rv, "cleared", "cleared_heading", "cleared_intro")
     out += [FOOTER]
     return "\n".join(out).strip() + "\n"
 
