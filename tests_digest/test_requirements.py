@@ -6,7 +6,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 REQS = (ROOT / "requirements-digest.txt").read_text().splitlines()
-PIN = "3d09370028740339283578e4c96206193b0f730a"
+PIN = "7c65d3f1c9b25b140b2490a945640b1497d803ae"
 
 
 def test_topic_mail_is_pinned_to_a_commit():
