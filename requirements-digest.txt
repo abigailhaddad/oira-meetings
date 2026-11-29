@@ -3,4 +3,4 @@ pyarrow==23.0.1
 huggingface_hub==1.4.1
 pyyaml==6.0.3
 pytest
-topic-mail @ git+https://github.com/abigailhaddad/topic-mail
+topic-mail @ git+https://github.com/abigailhaddad/topic-mail@dcd7fd5
