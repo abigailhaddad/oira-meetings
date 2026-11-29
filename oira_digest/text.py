@@ -12,6 +12,8 @@ TOPIC = YAML["topic"]
 SLUG = "oira"         # posts/oira/ and the hub page data-stories.abigailhaddad.com/oira/
 HOW = how_url(SLUG)   # the methods page every email links to (the style check requires it)
 TEXT = YAML["text"]
+# OIRA's name for each agency code (scripts/agency_names.py writes it from reginfo.gov's search page).
+AGENCIES = yaml.safe_load((Path(__file__).parent / "agencies.yaml").read_text(encoding="utf-8"))
 
 
 def t(key: str, **kw) -> str:

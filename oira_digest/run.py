@@ -21,7 +21,7 @@ from pathlib import Path
 from topic_mail import posts
 
 from . import data, facts, render
-from .text import SLUG, TOPIC, t
+from .text import AGENCIES, SLUG, TOPIC, t
 
 
 def log(x) -> None:
@@ -76,6 +76,9 @@ def main(argv=None) -> int:
     log({"week": p["week"], "head": [p["head"]["rev"][:10], p["head"]["at"], p["head"]["title"]],
          "base": [p["base"]["rev"][:10], p["base"]["at"], p["base"]["title"]], "base_rule": p["base_rule"],
          "new_meetings": f["n_new"], "updated_meetings": f["n_updated"], "rules": len(f["rules"])})
+    unnamed = sorted({r["agency"] for r in f["rules"] if r["agency_code"] not in AGENCIES})
+    if unnamed:   # shown by the data's acronym instead; rerun scripts/agency_names.py
+        log({"agencies_not_in_agencies_yaml": unnamed})
     a.out.mkdir(parents=True, exist_ok=True)
     stem = f"{p['week']}_oira"
     (a.out / f"{stem}_facts.json").write_text(json.dumps({**f, "pick": p}, indent=1, default=str))

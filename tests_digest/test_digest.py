@@ -79,7 +79,11 @@ def test_compute_new_updated_first_and_orgs():
     subj = render.subject(dt.date(2026, 11, 23))
     body = render.body(f)
     assert subj == f"{TOPIC}: week of November 23, 2026"
-    assert body.startswith("This week's OIRA postings include 3 meetings on DHS/CISA's Rule R1")
+    # OIRA's agency names (agencies.yaml, code 1670) and who asked, in place of DHS/CISA and no requestors
+    assert body.startswith("This week's OIRA postings include 3 meetings on Rule R1, a rule from the Department of "
+                           "Homeland Security's Cybersecurity and Infrastructure Security Agency, more than any other "
+                           "rule. They were requested by Org A, Org C and Org D.\n")
+    assert "DHS/CISA" not in body
     assert "## Held" in body and "## Scheduled" in body and render.HOW in body
     assert not checks.footer_problems(body, render.HOW, YAML["repo_url"], claude=False)   # one footer line, last
     assert render.style_problems(f, subj, body) == []
@@ -106,3 +110,27 @@ def test_post_front_matter(tmp_path):
     p = posts.write_post(tmp_path, TOPIC, SLUG, "2026-11-23", f'{TOPIC}: "x"', "body\n", sent_at="2026-11-25T23:00:00Z")
     assert p == tmp_path / "posts" / "oira" / "2026-11-23.md"
     assert not checks.post_problems(tmp_path, {SLUG: TOPIC})
+
+
+def test_agency_names_are_oiras_and_kept_with_their_parent():
+    """Same subagency name under different parents (Office of the Secretary) is never shown alone."""
+    from oira_digest.text import AGENCIES
+    assert AGENCIES["0651"] == {"name": "Patent and Trademark Office", "parent": "Department of Commerce"}
+    assert render.agency_name({"agency_code": "2105", "agency": "DOT/OST"}) == \
+        "the Department of Transportation's Office of the Secretary"
+    assert render.agency_name({"agency_code": "0503", "agency": "USDA/AgSEC"}, short=True) == \
+        "Office of the Secretary, Department of Agriculture"
+    assert render.agency_name({"agency_code": "3010", "agency": "ACHP"}) == "the Advisory Council on Historic Preservation"
+    assert render.agency_name({"agency_code": "9000", "agency": "FAR"}) == "DOD/GSA/NASA (FAR)"
+    assert render.agency_name({"agency_code": "", "agency": "XYZ"}) == "XYZ"          # not in OIRA's list: the acronym
+    assert facts.agency_code("0651-DOC/PTO") == "0651" and facts.agency_code("DOC/PTO") == ""
+
+
+def test_lead_names_at_most_three_requestors():
+    assert render.name_list(["A", "B"]) == "A and B"
+    assert render.name_list(["A", "B", "C"]) == "A, B and C"
+    assert render.name_list(["A", "B", "C", "D"]) == "A, B, C and others"
+    assert render.name_list(["MEMA, The Vehicle Suppliers Association", "SEMI", "Microsoft", "X"]) == \
+        "MEMA, The Vehicle Suppliers Association; SEMI; Microsoft and others"
+    rule = {"meetings": [{"requestor": "Org B"}, {"requestor": "Org A"}, {"requestor": "Org A Inc."}, {"requestor": ""}]}
+    assert render.requestors(rule) == ["Org A", "Org B"]   # most meetings first; one spelling per organization

@@ -5,14 +5,15 @@ from __future__ import annotations
 import datetime as dt
 import re
 
-from .facts import MANY, when
+from .facts import MANY, norm_org, when
 from topic_mail import footer
 
-from .text import HOW, TOPIC, YAML, count, t
+from .text import AGENCIES, HOW, TOPIC, YAML, count, t
 
 ARCHIVE_START = YAML["archive_start"]
 FOOTER = footer(HOW, YAML["repo_url"], claude=False)   # code-only topic: no Claude text
 MAX_BULLETS = 6
+MAX_NAMES = 3      # requestors named in the lead; more become "and others"
 
 
 def esc(s: str) -> str:
@@ -31,6 +32,39 @@ def short_date(s: str) -> str:
     return f"{t:%b} {t.day}" if t else s
 
 
+def agency_name(r: dict, short: bool = False) -> str:
+    """OIRA's name for a rule's (or meeting's) agency, from agencies.yaml by its code: 'the Department of Commerce's
+    Patent and Trademark Office' in a sentence, 'Patent and Trademark Office, Department of Commerce' when short.
+    A code OIRA's list doesn't have falls back to the data's acronym (DOC/PTO); run.py logs it."""
+    a = AGENCIES.get(r.get("agency_code", ""))
+    if not a:
+        return r["agency"]
+    if a.get("parent"):
+        return t("agency_sub_short" if short else "agency_sub", name=a["name"], parent=a["parent"])
+    if short:
+        return t("agency_top_short", name=a["name"])
+    return t("agency_top_bare" if a["name"].split()[0].isupper() else "agency_top", name=a["name"])
+
+
+def name_list(names: list[str]) -> str:
+    """'A, B and C', or 'A, B, C and others' past MAX_NAMES. Semicolons when a name has a comma in it."""
+    shown = names[:MAX_NAMES]
+    sep = "; " if any("," in n for n in shown) else ", "
+    if len(names) > MAX_NAMES:
+        return sep.join(shown) + t("list_others")
+    return shown[0] if len(shown) == 1 else sep.join(shown[:-1]) + t("list_and") + shown[-1]
+
+
+def requestors(r: dict) -> list[str]:
+    """A rule's requestors this week, most meetings first, then in meeting order; one spelling per organization."""
+    seen: dict[str, list] = {}
+    for i, x in enumerate(r["meetings"]):
+        if x["requestor"]:
+            e = seen.setdefault(norm_org(x["requestor"]), [x["requestor"], 0, i])
+            e[1] += 1
+    return [e[0] for e in sorted(seen.values(), key=lambda e: (-e[1], e[2]))]
+
+
 def week_label(week: dt.date) -> str:
     return f"{week:%B} {week.day}, {week.year}"
 
@@ -45,22 +79,26 @@ def lead(f: dict) -> tuple[str, str | None]:
     top = rules[0] if rules else None
     if top and top["week"] >= MANY:
         alone = len(rules) == 1 or rules[1]["week"] < top["week"]
-        s = t("lead_many", n=top["week"], agency=top["agency"], title=esc(top["title"]),
+        s = t("lead_many", n=top["week"], agency=agency_name(top), title=esc(top["title"]),
               alone=t("lead_many_alone") if alone else "", first=t("lead_many_first") if top["first"] else "")
+        who = requestors(top)
+        if who:
+            s += t("lead_many_by", who=name_list([esc(w) for w in who]))
         return s, top["rin"]
     firsts = [r for r in rules if r["first"]]
     if firsts:
         r = firsts[0]
-        who = sorted({x["requestor"] for x in r["meetings"] if x["requestor"]})
-        by = t("lead_first_by", who=esc(who[0])) if len(who) == 1 else ""
-        return t("lead_first", title=esc(r["title"]), agency=r["agency"], by=by), r["rin"]
+        who = requestors(r)
+        by = t("lead_first_by", who=name_list([esc(w) for w in who])) if who else ""
+        return t("lead_first", title=esc(r["title"]), agency=agency_name(r, short=True), by=by), r["rin"]
     if f["multi_orgs"]:
         o = f["multi_orgs"][0]
         titles = list(o["rules"].values())
         return t("lead_multi_org", name=esc(o["name"]), a=esc(titles[0]), b=esc(titles[1])), None
     if top:
         x = top["meetings"][0]
-        return t("lead_quiet", requestor=esc(x["requestor"]), title=esc(top["title"]), agency=top["agency"]), top["rin"]
+        return t("lead_quiet", requestor=esc(x["requestor"]), title=esc(top["title"]),
+                 agency=agency_name(top, short=True)), top["rin"]
     return "", None
 
 
@@ -68,7 +106,8 @@ def bullets(f: dict, lead_rin: str | None) -> list[str]:
     out = []
     for r in f["rules"]:
         if r["week"] >= 2 and r["rin"] != lead_rin:
-            out.append(t("bullet_rule_week", title=esc(r["title"]), agency=r["agency"], meetings=count("meetings", r["week"]),
+            out.append(t("bullet_rule_week", title=esc(r["title"]), agency=agency_name(r, short=True),
+                         meetings=count("meetings", r["week"]),
                          total=r["total"], start=ARCHIVE_START))
     out = out[:3]
     if f["rules"] and f["rules"][0]["rin"] == lead_rin and f["rules"][0]["week"] >= MANY:
@@ -77,7 +116,7 @@ def bullets(f: dict, lead_rin: str | None) -> list[str]:
                    else t("bullet_lead_no_other", start=ARCHIVE_START))
     firsts = [r for r in f["rules"] if r["first"] and r["rin"] != lead_rin]
     if firsts:
-        names = "; ".join(f"{esc(r['title'])} ({r['agency']})" for r in firsts[:4])
+        names = "; ".join(f"{esc(r['title'])} ({agency_name(r, short=True)})" for r in firsts[:4])
         more = t("bullet_firsts_more", n=len(firsts) - 4) if len(firsts) > 4 else ""
         out.append(t("bullet_firsts", names=names, more=more))
     for o in f["multi_orgs"][:3]:
@@ -92,7 +131,8 @@ def bullets(f: dict, lead_rin: str | None) -> list[str]:
 
 
 def rule_head(r: dict) -> str:
-    return t("rule_head", title=esc(r["title"]), url=r["url"], agency=r["agency"], rin=r["rin"], stage=r["stage"])
+    return t("rule_head", title=esc(r["title"]), url=r["url"], agency=agency_name(r, short=True), rin=r["rin"],
+             stage=r["stage"])
 
 
 def held_line(x: dict) -> str:
@@ -160,7 +200,7 @@ def style_problems(f: dict, subj: str, text: str) -> list[str]:
     first = text.split("\n", 1)[0]
     stripped = first
     for r in f["rules"]:
-        stripped = stripped.replace(esc(r["title"]), "").replace(r["agency"], "")
+        stripped = stripped.replace(esc(r["title"]), "").replace(agency_name(r), "").replace(r["agency"], "")
     for o in f["multi_orgs"]:
         stripped = stripped.replace(esc(o["name"]), "")
     for x in f["meetings"]:

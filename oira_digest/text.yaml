@@ -14,7 +14,20 @@ text:
   subject: "{topic}: week of {week}"
   example_prefix: "[Example] "
 
-  lead_many: "This week's OIRA postings include {n} meetings on {agency}'s {title}{alone}{first}."
+  # A rule's agency, by OIRA's own names (agencies.yaml, looked up by the code before the hyphen in the data's
+  # agency column). In a sentence: agency_top / agency_sub; in parentheses and rule headings: the *_short forms.
+  # A name that starts with an acronym (DOD/GSA/NASA (FAR)) takes no "the": agency_top_bare.
+  agency_top: "the {name}"
+  agency_top_bare: "{name}"
+  agency_sub: "the {parent}'s {name}"
+  agency_top_short: "{name}"
+  agency_sub_short: "{name}, {parent}"
+  # Lists of names: at most three, then "and others".
+  list_and: " and "
+  list_others: " and others"
+
+  lead_many: "This week's OIRA postings include {n} meetings on {title}, a rule from {agency}{alone}{first}."
+  lead_many_by: " They were requested by {who}."
   lead_many_alone: ", more than any other rule"
   lead_many_first: "; they are its first on record"
   lead_first: "{title} ({agency}) is on OIRA's meeting calendar for the first time on record{by}."

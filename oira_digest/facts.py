@@ -88,6 +88,12 @@ def short_agency(agency: str) -> str:
     return agency.split("-", 1)[1] if "-" in agency else agency
 
 
+def agency_code(agency: str) -> str:
+    """'0651-DOC/PTO' -> '0651', the code OIRA's agency list (agencies.yaml) is keyed by; '' when there is none."""
+    head = agency.split("-", 1)[0]
+    return head if head.isdigit() else ""
+
+
 def when(s: str) -> dt.datetime | None:
     try:
         return dt.datetime.strptime(s.strip(), "%m/%d/%Y %I:%M %p")
@@ -137,7 +143,8 @@ def meeting_record(r, att: pd.DataFrame, docs: pd.DataFrame, base_docs: set[str]
     d = docs.sort_values("document_id", key=lambda s: s.astype(int))
     return {
         "meeting_id": r.meeting_id, "rin": r.rin, "rule_title": " ".join(r.rule_title.split()),
-        "agency": short_agency(r.agency), "stage": r.stage, "when": r.meeting_datetime,
+        "agency": short_agency(r.agency), "agency_code": agency_code(r.agency), "stage": r.stage,
+        "when": r.meeting_datetime,
         "status": r.meeting_type, "requestor": " ".join(r.requestor.split()),
         "requestor_client": " ".join(str(getattr(r, "requestor_client", "") or "").split()),
         "url": r.url, "is_new": is_new,
@@ -168,6 +175,7 @@ def compute(cur: dict, base: dict, head_date: dt.date) -> dict:
     rules = {}
     for x in meetings:
         r = rules.setdefault(x["rin"], {"rin": x["rin"], "title": x["rule_title"], "agency": x["agency"],
+                                        "agency_code": x["agency_code"],
                                         "stage": x["stage"], "url": rule_url(x["rin"]), "week": 0,
                                         "total": int(total.get(x["rin"], 0)), "first": x["rin"] not in base_rins,
                                         "meetings": []})

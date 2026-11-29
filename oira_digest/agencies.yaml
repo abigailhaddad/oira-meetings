@@ -1,0 +1,1193 @@
+# OIRA's name for each agency code, from the agency pickers on https://www.reginfo.gov/public/do/eom12866Search
+# (fetched 2026-11-29 by scripts/agency_names.py; rerun it to refresh). Reader-facing words:
+# the email names a rule's agency with these (forms in text.yaml: agency_top, agency_sub, agency_*_short).
+'0001':
+  name: Index Cross References
+'0002':
+  name: Regulatory Program Overviews
+'0005':
+  name: DMS
+'0300':
+  name: Executive Office of the President
+'0301':
+  name: Office of the National Cyber Director
+'0310':
+  name: The White House Office
+'0311':
+  name: Privacy and Civil Liberties Oversight Board
+'0331':
+  name: Council on Environmental Quality
+'0334':
+  name: Council on Wage and Price Stability [INACTIVE 1981]
+0348:
+  name: Office of Management and Budget
+0349:
+  name: Office of Science and Technology Policy
+'0350':
+  name: Office of the United States Trade Representative
+'0355':
+  name: Office of the Intellectual Property Enforcement Coordinator
+'0375':
+  name: Continuity of Operations
+'0412':
+  name: Agency for International Development
+'0414':
+  name: Millennium Challenge Corporation
+'0417':
+  name: Inter-American Foundation
+'0420':
+  name: Peace Corps
+'0430':
+  name: Recovery Accountability and Transparency Board
+'0500':
+  name: Department of Agriculture
+'0503':
+  name: Office of the Secretary
+  parent: Department of Agriculture
+'0504':
+  name: Office of Inspector General
+  parent: Department of Agriculture
+'0505':
+  name: Office of Chief Financial Officer
+  parent: Department of Agriculture
+'0506':
+  name: Office of Communications
+  parent: Department of Agriculture
+'0507':
+  name: Office of Transportation
+  parent: Department of Agriculture
+0508:
+  name: Office of Civil Rights
+  parent: Department of Agriculture
+0509:
+  name: Office of Homeland Security
+  parent: Department of Agriculture
+'0510':
+  name: Office of the General Counsel
+  parent: Department of Agriculture
+'0517':
+  name: Client Technology Services
+  parent: Department of Agriculture
+0518:
+  name: Agricultural Research Service
+  parent: Department of Agriculture
+'0524':
+  name: National Institute of Food and Agriculture
+  parent: Department of Agriculture
+'0525':
+  name: Office of Grants and Program Systems
+  parent: Department of Agriculture
+'0527':
+  name: Extension Service
+  parent: Department of Agriculture
+'0530':
+  name: National Agricultural Library
+  parent: Department of Agriculture
+'0531':
+  name: Science and Education
+  parent: Department of Agriculture
+'0535':
+  name: National Agricultural Statistical Service
+  parent: Department of Agriculture
+'0536':
+  name: Economic Research Service
+  parent: Department of Agriculture
+'0537':
+  name: Agricultural Cooperative Service
+  parent: Department of Agriculture
+'0550':
+  name: World Agricultural Outlook Board
+  parent: Department of Agriculture
+'0551':
+  name: Foreign Agricultural Service
+  parent: Department of Agriculture
+'0557':
+  name: Foreign Assistance Programs
+  parent: Department of Agriculture
+'0560':
+  name: Farm Service Agency
+  parent: Department of Agriculture
+'0563':
+  name: Federal Crop Insurance Corporation
+  parent: Department of Agriculture
+'0565':
+  name: Farm Production and Conservation Business Center
+  parent: Department of Agriculture
+'0566':
+  name: Commodity Credit Corporation
+  parent: Department of Agriculture
+'0570':
+  name: Rural Business-Cooperative Service
+  parent: Department of Agriculture
+'0572':
+  name: Rural Utilities Service
+  parent: Department of Agriculture
+'0575':
+  name: Rural Housing Service
+  parent: Department of Agriculture
+'0576':
+  name: Office of Rural Development Policy
+  parent: Department of Agriculture
+'0577':
+  name: Office of International Cooperation & Development
+  parent: Department of Agriculture
+0578:
+  name: Natural Resources Conservation Service
+  parent: Department of Agriculture
+0579:
+  name: Animal and Plant Health Inspection Service
+  parent: Department of Agriculture
+0580:
+  name: Grain Inspection, Packers and Stockyards Administration
+  parent: Department of Agriculture
+0581:
+  name: Agricultural Marketing Service
+  parent: Department of Agriculture
+0583:
+  name: Food Safety and Inspection Service
+  parent: Department of Agriculture
+0584:
+  name: Food and Nutrition Service
+  parent: Department of Agriculture
+0586:
+  name: Human Nutrition Information Service
+  parent: Department of Agriculture
+0590:
+  name: Packers and Stockyards Administration
+  parent: Department of Agriculture
+0592:
+  name: TEST
+0596:
+  name: Forest Service
+  parent: Department of Agriculture
+0598:
+  name: Office of Energy
+  parent: Department of Agriculture
+0599:
+  name: Office of Contracting and Procurement
+  parent: Department of Agriculture
+'0600':
+  name: Department of Commerce
+'0605':
+  name: General Administration
+  parent: Department of Commerce
+'0607':
+  name: Bureau of the Census
+  parent: Department of Commerce
+0608:
+  name: Economic and Statistical Analysis
+  parent: Department of Commerce
+'0610':
+  name: Economic Development Administration
+  parent: Department of Commerce
+'0625':
+  name: International Trade Administration
+  parent: Department of Commerce
+'0640':
+  name: Minority Business Development Agency
+  parent: Department of Commerce
+'0644':
+  name: United States Travel and Tourism Administration
+  parent: Department of Commerce
+0648:
+  name: National Oceanic and Atmospheric Administration
+  parent: Department of Commerce
+'0651':
+  name: Patent and Trademark Office
+  parent: Department of Commerce
+'0652':
+  name: Science and Technical Research
+  parent: Department of Commerce
+'0660':
+  name: National Telecommunications and Information Administration
+  parent: Department of Commerce
+0690:
+  name: Office of the Secretary
+  parent: Department of Commerce
+0691:
+  name: Bureau of Economic Analysis
+  parent: Department of Commerce
+0692:
+  name: National Technical Information Service
+  parent: Department of Commerce
+0693:
+  name: National Institute of Standards and Technology
+  parent: Department of Commerce
+0694:
+  name: Bureau of Industry and Security
+  parent: Department of Commerce
+'0700':
+  name: Department of War
+'0701':
+  name: Department of the Air Force
+  parent: Department of War
+'0702':
+  name: Department of the Army
+  parent: Department of War
+'0703':
+  name: Department of the Navy
+  parent: Department of War
+'0704':
+  name: Departmental and Others
+  parent: Department of War
+'0705':
+  name: Office of the Under Secretary of Defense for Intelligence
+  parent: Department of War
+'0710':
+  name: U.S. Army Corps of Engineers
+  parent: Department of War
+'0712':
+  name: US Marine Corps
+  parent: Department of War
+'0715':
+  name: Space Force
+  parent: Department of War
+'0720':
+  name: Office of Assistant Secretary for Health Affairs
+  parent: Department of War
+'0730':
+  name: Defense Finance and Accounting Service
+  parent: Department of War
+'0750':
+  name: Defense Acquisition Regulations Council
+  parent: Department of War
+0790:
+  name: Office of the Secretary
+  parent: Department of War
+0900:
+  name: Department of Health and Human Services
+0905:
+  name: Public Health Service
+  parent: Department of Health and Human Services
+0906:
+  name: Health Resources and Services Administration
+  parent: Department of Health and Human Services
+0907:
+  name: Program Support Center
+  parent: Department of Health and Human Services
+0908:
+  name: Administration for Strategic Preparedness and Response
+  parent: Department of Health and Human Services
+0910:
+  name: Food and Drug Administration
+  parent: Department of Health and Human Services
+0915:
+  name: Health Services Administration
+  parent: Department of Health and Human Services
+0917:
+  name: Indian Health Service
+  parent: Department of Health and Human Services
+0919:
+  name: Agency for Healthcare Research and Quality
+  parent: Department of Health and Human Services
+0920:
+  name: Centers for Disease Control and Prevention
+  parent: Department of Health and Human Services
+0923:
+  name: Agency for Toxic Substances and Disease Registry
+  parent: Department of Health and Human Services
+0925:
+  name: National Institutes of Health
+  parent: Department of Health and Human Services
+0930:
+  name: Substance Abuse and Mental Health Services Administration
+  parent: Department of Health and Human Services
+0935:
+  name: Agency for Healthcare Research and Quality
+  parent: Department of Health and Human Services
+0936:
+  name: Office of the Inspector General
+  parent: Department of Health and Human Services
+0937:
+  name: Office of Assistant Secretary for Health
+  parent: Department of Health and Human Services
+0938:
+  name: Centers for Medicare & Medicaid Services
+  parent: Department of Health and Human Services
+0940:
+  name: Office of Public Health and Science
+  parent: Department of Health and Human Services
+0945:
+  name: Office for Civil Rights
+  parent: Department of Health and Human Services
+0950:
+  name: Office of Consumer Information and Insurance Oversight
+  parent: Department of Health and Human Services
+0955:
+  name: Office of the National Coordinator for Health Information Technology
+  parent: Department of Health and Human Services
+0960:
+  name: Social Security Administration
+0970:
+  name: Administration for Children and Families
+  parent: Department of Health and Human Services
+0980:
+  name: Office of Human Development Services
+  parent: Department of Health and Human Services
+0985:
+  name: Administration for Community Living
+  parent: Department of Health and Human Services
+0990:
+  name: Departmental Management
+  parent: Department of Health and Human Services
+0991:
+  name: Office of the Secretary
+  parent: Department of Health and Human Services
+0992:
+  name: Office of Family Assistance
+  parent: Department of Health and Human Services
+'1000':
+  name: Department of the Interior
+'1004':
+  name: Bureau of Land Management
+  parent: Department of the Interior
+'1006':
+  name: Bureau of Reclamation
+  parent: Department of the Interior
+'1008':
+  name: Office of Water Policy
+  parent: Department of the Interior
+'1010':
+  name: Bureau of Ocean Energy Management
+  parent: Department of the Interior
+'1012':
+  name: Office of Natural Resources Revenue
+  parent: Department of the Interior
+'1014':
+  name: Bureau of Safety and Environmental Enforcement
+  parent: Department of the Interior
+'1018':
+  name: United States Fish and Wildlife Service
+  parent: Department of the Interior
+'1024':
+  name: National Park Service
+  parent: Department of the Interior
+'1028':
+  name: Geological Survey
+  parent: Department of the Interior
+'1029':
+  name: Office of Surface Mining Reclamation and Enforcement
+  parent: Department of the Interior
+'1032':
+  name: Bureau of Mines
+  parent: Department of the Interior
+'1035':
+  name: Bureau of Trust Funds Administration
+  parent: Department of the Interior
+'1040':
+  name: Office of Planning and Performance Management
+  parent: Department of the Interior
+'1050':
+  name: Office of Historical Trust Accounting
+'1076':
+  name: Bureau of Indian Affairs
+  parent: Department of the Interior
+'1082':
+  name: Assistant Secretary for Land and Minerals Management
+  parent: Department of the Interior
+'1084':
+  name: Office of Acquisition and Property Management
+  parent: Department of the Interior
+'1085':
+  name: Indian Arts and Crafts Board
+  parent: Department of the Interior
+'1089':
+  name: National Biological Service
+  parent: Department of the Interior
+'1090':
+  name: Assistant Secretary for Policy, Management and Budget
+  parent: Department of the Interior
+'1091':
+  name: Office for Equal Opportunity
+  parent: Department of the Interior
+'1092':
+  name: Office of the Solicitor
+  parent: Department of the Interior
+'1093':
+  name: Office of the Secretary
+  parent: Department of the Interior
+'1094':
+  name: Office of Hearings and Appeals
+  parent: Department of the Interior
+'1095':
+  name: Office of the Inspector General
+  parent: Department of the Interior
+'1100':
+  name: Department of Justice
+'1103':
+  name: General Administration
+  parent: Department of Justice
+'1104':
+  name: United States Parole Commission
+  parent: Department of Justice
+'1105':
+  name: Legal Activities
+  parent: Department of Justice
+'1110':
+  name: Federal Bureau of Investigation
+  parent: Department of Justice
+'1115':
+  name: Immigration and Naturalization Service
+  parent: Department of Justice
+'1117':
+  name: Drug Enforcement Administration
+  parent: Department of Justice
+'1120':
+  name: Bureau of Prisons
+  parent: Department of Justice
+'1121':
+  name: Office of Justice Programs
+  parent: Department of Justice
+'1122':
+  name: Office of  Violence Against Women
+  parent: Department of Justice
+'1123':
+  name: Criminal Division
+  parent: Department of Justice
+'1124':
+  name: National Security Division
+  parent: Department of Justice
+'1125':
+  name: Executive Office for Immigration Review
+  parent: Department of Justice
+'1140':
+  name: Bureau of Alcohol, Tobacco, Firearms, and Explosives
+  parent: Department of Justice
+'1190':
+  name: Civil Rights Division
+  parent: Department of Justice
+'1200':
+  name: Department of Labor
+'1205':
+  name: Employment and Training Administration
+  parent: Department of Labor
+'1210':
+  name: Employee Benefits Security Administration
+  parent: Department of Labor
+'1212':
+  name: Pension Benefit Guaranty Corporation
+'1214':
+  name: Office of the American Workplace/Office of Labor Management Standards
+  parent: Department of Labor
+'1215':
+  name: Employment Standards Administration
+  parent: Department of Labor
+'1218':
+  name: Occupational Safety and Health Administration
+  parent: Department of Labor
+'1219':
+  name: Mine Safety and Health Administration
+  parent: Department of Labor
+'1220':
+  name: Bureau of Labor Statistics
+  parent: Department of Labor
+'1225':
+  name: Departmental Management
+  parent: Department of Labor
+'1230':
+  name: Office of Disability Employment Policy
+  parent: Department of Labor
+'1235':
+  name: Wage and Hour Division
+  parent: Department of Labor
+'1240':
+  name: Office of Workers' Compensation Programs
+  parent: Department of Labor
+'1245':
+  name: Office of Labor-Management Standards
+  parent: Department of Labor
+'1250':
+  name: Office of Federal Contract Compliance Programs
+  parent: Department of Labor
+'1290':
+  name: Office of the Secretary
+  parent: Department of Labor
+'1291':
+  name: Office of the Assistant Secretary for Administration and Management
+  parent: Department of Labor
+'1292':
+  name: Office of the Inspector General
+  parent: Department of Labor
+'1293':
+  name: Office of the Assistant Secretary for Veterans' Employment and Training
+  parent: Department of Labor
+'1294':
+  name: Office of the American Workplace
+  parent: Department of Labor
+'1295':
+  name: Women's Bureau
+  parent: Department of Labor
+'1400':
+  name: Department of State
+'1405':
+  name: Administration of Foreign Affairs
+  parent: Department of State
+'1410':
+  name: International Boundary and Water Commission
+'1500':
+  name: Department of the Treasury
+'1505':
+  name: Departmental Offices
+  parent: Department of the Treasury
+'1506':
+  name: Financial Crimes Enforcement Network
+  parent: Department of the Treasury
+'1507':
+  name: Office of Revenue Sharing
+  parent: Department of the Treasury
+'1510':
+  name: Financial Management Service
+  parent: Department of the Treasury
+'1512':
+  name: Bureau of Alcohol, Tobacco and Firearms
+  parent: Department of the Treasury
+'1513':
+  name: Alcohol and Tobacco Tax and Trade Bureau
+  parent: Department of the Treasury
+'1515':
+  name: Customs Revenue Function
+  parent: Department of the Treasury
+'1520':
+  name: Bureau of Engraving and Printing
+  parent: Department of the Treasury
+'1525':
+  name: United States Mint
+  parent: Department of the Treasury
+'1530':
+  name: Bureau of the Fiscal Service
+  parent: Department of the Treasury
+'1535':
+  name: Bureau of the Public Debt
+  parent: Department of the Treasury
+'1545':
+  name: Internal Revenue Service
+  parent: Department of the Treasury
+'1550':
+  name: Office of Thrift Supervision
+  parent: Department of the Treasury
+'1551':
+  name: Thrift Depositor Protection Oversight Board [TRANSFERRED TO 1505 in 1996]
+  parent: Department of the Treasury
+'1555':
+  name: United States Secret Service
+  parent: Department of the Treasury
+'1557':
+  name: Comptroller of the Currency
+  parent: Department of the Treasury
+'1559':
+  name: Community Development Financial Institutions Fund
+  parent: Department of the Treasury
+'1590':
+  name: Office of the General Counsel
+  parent: Department of the Treasury
+'1591':
+  name: Treasury Inspector General for Tax Administration
+  parent: Department of the Treasury
+'1600':
+  name: Department of Homeland Security
+'1601':
+  name: Office of the Secretary
+  parent: Department of Homeland Security
+'1610':
+  name: Office of Civil Rights
+  parent: Department of Homeland Security
+'1615':
+  name: U.S. Citizenship and Immigration Services
+  parent: Department of Homeland Security
+'1620':
+  name: U.S. Secret Service
+  parent: Department of Homeland Security
+'1625':
+  name: U.S. Coast Guard
+  parent: Department of Homeland Security
+'1630':
+  name: Directorate of Information and Analysis and Infrastructure Protection
+  parent: Department of Homeland Security
+'1640':
+  name: Directorate of Science and Technology
+  parent: Department of Homeland Security
+'1641':
+  name: Homeland Security Advanced Research Projects Agency
+  parent: Department of Homeland Security
+'1650':
+  name: Directorate of Border and Transportation Security
+  parent: Department of Homeland Security
+'1651':
+  name: U.S. Customs and Border Protection
+  parent: Department of Homeland Security
+'1652':
+  name: Transportation Security Administration
+  parent: Department of Homeland Security
+'1653':
+  name: U.S. Immigration and Customs Enforcement
+  parent: Department of Homeland Security
+'1660':
+  name: Federal Emergency Management Agency
+  parent: Department of Homeland Security
+'1670':
+  name: Cybersecurity and Infrastructure Security Agency
+  parent: Department of Homeland Security
+'1680':
+  name: Office of the Undersecretary for Management
+  parent: Department of Homeland Security
+'1685':
+  name: Customs Revenue Functions
+  parent: Department of Homeland Security
+'1690':
+  name: Office of the Inspector General
+  parent: Department of Homeland Security
+'1800':
+  name: Department of Education
+'1801':
+  name: Office of the General Counsel
+  parent: Department of Education
+'1810':
+  name: Office of Elementary and Secondary Education
+  parent: Department of Education
+'1820':
+  name: Office of Special Education and Rehabilitative Services
+  parent: Department of Education
+'1830':
+  name: Office of Career, Technical, and Adult Education
+  parent: Department of Education
+'1840':
+  name: Office of Postsecondary Education
+  parent: Department of Education
+'1845':
+  name: Office of Federal Student Aid
+  parent: Department of Education
+'1850':
+  name: Institute of Education Sciences
+  parent: Department of Education
+'1855':
+  name: Office of Innovation and Improvement
+  parent: Department of Education
+'1860':
+  name: Office of Communications and Outreach
+  parent: Department of Education
+'1865':
+  name: Office of Safe and Drug-Free Schools
+  parent: Department of Education
+'1870':
+  name: Office for Civil Rights
+  parent: Department of Education
+'1875':
+  name: Office of Planning, Evaluation and Policy Development
+  parent: Department of Education
+'1880':
+  name: Office of Management
+  parent: Department of Education
+'1885':
+  name: Office of English Language Acquistion
+  parent: Department of Education
+'1890':
+  name: Office of the Chief Financial Officer
+  parent: Department of Education
+'1891':
+  name: Office of the Chief Information Officer
+  parent: Department of Education
+'1892':
+  name: Office of Inspector General
+  parent: Department of Education
+'1893':
+  name: National Institute for Literacy
+  parent: Department of Education
+'1894':
+  name: Office of the Secretary
+  parent: Department of Education
+'1895':
+  name: Office of the Under Secretary
+  parent: Department of Education
+'1900':
+  name: Department of Energy
+'1901':
+  name: Departmental and Others
+  parent: Department of Energy
+'1902':
+  name: Federal Energy Regulatory Commission
+'1903':
+  name: Economic Regulatory Administration
+  parent: Department of Energy
+'1904':
+  name: Energy Efficiency and Renewable Energy
+  parent: Department of Energy
+'1905':
+  name: Energy Information Administration
+  parent: Department of Energy
+'1910':
+  name: Office of Administration
+  parent: Department of Energy
+'1920':
+  name: Office of the Chief Financial Officer
+  parent: Department of Energy
+'1930':
+  name: Office of State and Community Energy Programs
+  parent: Department of Energy
+'1990':
+  name: Office of General Counsel
+  parent: Department of Energy
+'1991':
+  name: Office of Acquisition Management
+  parent: Department of Energy
+'1992':
+  name: Defense and Security Affairs
+  parent: Department of Energy
+'1993':
+  name: Policy, Safety, and Environment
+  parent: Department of Energy
+'1994':
+  name: National Nuclear Security Administration
+  parent: Department of Energy
+'2000':
+  name: Environmental Protection Agency
+'2001':
+  name: Regional Office Boston
+  parent: Environmental Protection Agency
+'2002':
+  name: Regional Office New York
+  parent: Environmental Protection Agency
+'2003':
+  name: Regional Office Philadelphia
+  parent: Environmental Protection Agency
+'2004':
+  name: Regional Office Atlanta
+  parent: Environmental Protection Agency
+'2005':
+  name: Regional Office Chicago
+  parent: Environmental Protection Agency
+'2006':
+  name: Regional Office Dallas
+  parent: Environmental Protection Agency
+'2007':
+  name: Regional Office Kansas City
+  parent: Environmental Protection Agency
+'2008':
+  name: Regional Office Denver
+  parent: Environmental Protection Agency
+'2009':
+  name: Regional Office San Francisco
+  parent: Environmental Protection Agency
+'2010':
+  name: Office of Policy
+  parent: Environmental Protection Agency
+'2012':
+  name: Regional Office Seattle
+  parent: Environmental Protection Agency
+'2015':
+  name: Office of General Counsel
+  parent: Environmental Protection Agency
+'2020':
+  name: Office of Enforcement and Compliance Assurance
+  parent: Environmental Protection Agency
+'2025':
+  name: Office of Environmental Information
+  parent: Environmental Protection Agency
+'2030':
+  name: Office of Mission Support
+  parent: Environmental Protection Agency
+'2035':
+  name: Office of Environmental Justice and External Civil Rights
+  parent: Environmental Protection Agency
+'2040':
+  name: Office of Water
+  parent: Environmental Protection Agency
+'2045':
+  name: Office of International and Tribal Affairs
+  parent: Environmental Protection Agency
+'2050':
+  name: Office of Land and Emergency Management
+  parent: Environmental Protection Agency
+'2055':
+  name: Office of Office of the Chief Financial Officer
+  parent: Environmental Protection Agency
+'2060':
+  name: Office of Air and Radiation
+  parent: Environmental Protection Agency
+'2065':
+  name: Office of Inspector General
+  parent: Environmental Protection Agency
+'2070':
+  name: Office of Chemical Safety and Pollution Prevention
+  parent: Environmental Protection Agency
+'2080':
+  name: Office of Research and Development
+  parent: Environmental Protection Agency
+'2090':
+  name: Office of the Administrator
+  parent: Environmental Protection Agency
+'2100':
+  name: Department of Transportation
+'2105':
+  name: Office of the Secretary
+  parent: Department of Transportation
+'2106':
+  name: Office of the Secretary - Aviation
+  parent: Department of Transportation
+'2110':
+  name: Transportation Security Administration
+  parent: Department of Transportation
+'2115':
+  name: U.S. Coast Guard
+  parent: Department of Transportation
+'2120':
+  name: Federal Aviation Administration
+  parent: Department of Transportation
+'2125':
+  name: Federal Highway Administration
+  parent: Department of Transportation
+'2126':
+  name: Federal Motor Carrier Safety Administration
+  parent: Department of Transportation
+'2127':
+  name: National Highway Traffic Safety Administration
+  parent: Department of Transportation
+'2130':
+  name: Federal Railroad Administration
+  parent: Department of Transportation
+'2132':
+  name: Federal Transit Administration
+  parent: Department of Transportation
+'2133':
+  name: Maritime Administration
+  parent: Department of Transportation
+'2135':
+  name: Saint Lawrence Seaway Development Corporation
+  parent: Department of Transportation
+'2137':
+  name: Pipeline and Hazardous Materials Safety Administration
+  parent: Department of Transportation
+'2138':
+  name: Bureau of Transportation Statistics - Aviation
+  parent: Department of Transportation
+'2139':
+  name: Research and Innovative Technologies Administration
+  parent: Department of Transportation
+'2140':
+  name: Surface Transportation Board
+'2145':
+  name: Pipeline and Hazardous Materials Safety Administration
+  parent: Department of Transportation
+'2150':
+  name: Research and Innovative Technologies Administration (Old)
+  parent: Department of Transportation
+'2500':
+  name: Department of Housing and Urban Development
+'2501':
+  name: Office of the Secretary
+  parent: Department of Housing and Urban Development
+'2502':
+  name: Office of Housing
+  parent: Department of Housing and Urban Development
+'2503':
+  name: Government National Mortgage Association
+  parent: Department of Housing and Urban Development
+'2504':
+  name: Solar Energy and Energy Conservation Bank
+  parent: Department of Housing and Urban Development
+'2505':
+  name: Office of Multifamily Assistance Restructuring
+  parent: Department of Housing and Urban Development
+'2506':
+  name: Office of Community Planning and Development
+  parent: Department of Housing and Urban Development
+'2507':
+  name: Real Estate Assessment Center
+  parent: Department of Housing and Urban Development
+'2508':
+  name: Office of the Inspector General
+  parent: Department of Housing and Urban Development
+'2509':
+  name: Enforcement Center
+  parent: Department of Housing and Urban Development
+'2510':
+  name: Office of the General Counsel
+  parent: Department of Housing and Urban Development
+'2511':
+  name: Office of the Chief Financial Officer
+  parent: Department of Housing and Urban Development
+'2512':
+  name: New Communities Development Corporation
+  parent: Department of Housing and Urban Development
+'2513':
+  name: Office of Chief Information Officer
+  parent: Department of Housing and Urban Development
+'2528':
+  name: Policy Development and Research
+  parent: Department of Housing and Urban Development
+'2529':
+  name: Office of Fair Housing and Equal Opportunity
+  parent: Department of Housing and Urban Development
+'2535':
+  name: Office of Administration
+  parent: Department of Housing and Urban Development
+'2539':
+  name: Office of Lead-Based Paint and Poison Prevention
+  parent: Department of Housing and Urban Development
+'2550':
+  name: Office of Federal Housing Enterprise Oversight
+'2577':
+  name: Office of Public and Indian Housing
+  parent: Department of Housing and Urban Development
+'2580':
+  name: Board of Directors of the HOPE for Homeowners Program
+'2590':
+  name: Federal Housing Finance Agency
+'2700':
+  name: National Aeronautics and Space Administration
+'2730':
+  name: Kennedy Space Center
+  parent: National Aeronautics and Space Administration
+'2900':
+  name: Department of Veterans Affairs
+'3001':
+  name: ACTION
+'3002':
+  name: Administrative Conference of the United States
+'3003':
+  name: Emergency Oil and Gas Guaranteed Loan Board
+'3004':
+  name: Emergency Steel Guarantee Loan Board
+'3005':
+  name: African Development Foundation
+'3010':
+  name: Advisory Council on Historic Preservation
+'3011':
+  name: Appalachian Regional Commission
+'3014':
+  name: Architectural and Transportation Barriers Compliance Board
+'3015':
+  name: United States International Development Finance Corporation
+'3019':
+  name: Barry M. Goldwater Scholarship and Excellence in Education Foundation
+'3020':
+  name: James Madison Memorial Fellowship Foundation
+'3024':
+  name: Civil Aeronautics Board
+'3030':
+  name: Armed Forces Retirement Home
+'3035':
+  name: U.S. Commission on Civil Rights
+'3037':
+  name: Committee for Purchase From People Who Are Blind or Severely Disabled
+'3038':
+  name: Commodity Futures Trading Commission
+'3039':
+  name: Community Services Administration [INACTIVATED 1981]
+'3041':
+  name: Consumer Product Safety Commission
+'3045':
+  name: Corporation for National and Community Service
+'3046':
+  name: Equal Employment Opportunity Commission
+'3047':
+  name: Emergency Guarantee Loan Board
+'3048':
+  name: Export-Import Bank of the United States
+'3052':
+  name: Farm Credit Administration
+'3053':
+  name: Farm Credit System Assistance Board
+'3055':
+  name: Farm Credit System Insurance Corporation
+'3060':
+  name: Federal Communications Commission
+'3064':
+  name: Federal Deposit Insurance Corporation
+'3065':
+  name: Administration for Strategic Preparedness and Response
+'3067':
+  name: Federal Emergency Management Agency
+'3068':
+  name: Federal Home Loan Bank Board
+'3069':
+  name: Federal Housing Finance Board
+'3070':
+  name: Federal Labor Relations Authority
+'3072':
+  name: Federal Maritime Commission
+'3076':
+  name: Federal Mediation and Conciliation Service
+'3079':
+  name: Federal Mine Safety and Health Review Commission
+'3080':
+  name: Office of the Federal Coordinator for Alaska Natural Gas Transportation Projects
+'3084':
+  name: Federal Trade Commission
+'3085':
+  name: Vietnam Education Foundation
+'3086':
+  name: Foundation for Education Assistance
+'3090':
+  name: General Services Administration
+'3095':
+  name: National Archives and Records Administration
+'3098':
+  name: National Assessment Governing Board
+'3100':
+  name: National Gallery of Art
+'3111':
+  name: Harry S Truman Scholarship Foundation
+'3112':
+  name: U.S. Agency for Global Media
+'3114':
+  name: Interagency Council on the Homeless
+'3116':
+  name: United States Information Agency
+'3117':
+  name: International Trade Commission
+'3120':
+  name: Interstate Commerce Commission
+'3121':
+  name: Federal Permitting Improvement Steering Council
+'3122':
+  name: Legal Services Corporation
+'3124':
+  name: Merit Systems Protection Board
+'3125':
+  name: National Capital Planning Commission
+'3130':
+  name: National Commission on Libraries and Information Science
+'3131':
+  name: Extra prefix from existing RMS OMB_NBR
+'3133':
+  name: National Credit Union Administration
+'3134':
+  name: Federal Council on the Arts and the Humanities
+'3135':
+  name: National Endowment for the Arts
+'3136':
+  name: National Endowment for the Humanities
+'3137':
+  name: Institute of Museum and Library Services
+'3138':
+  name: National Institute of Building Sciences
+'3139':
+  name: Appraisal Subcommittee of the FFIEC
+'3140':
+  name: National Mediation Board
+'3141':
+  name: National Indian Gaming Commission
+'3142':
+  name: National Labor Relations Board
+'3145':
+  name: National Science Foundation
+'3147':
+  name: National Transportation Safety Board
+'3148':
+  name: Office of Navajo and Hopi Indian Relocation
+'3150':
+  name: Nuclear Regulatory Commission
+'3155':
+  name: Defense Nuclear Facilities Safety Board
+'3170':
+  name: Consumer Financial Protection Bureau
+'3200':
+  name: Other Independent Agencies
+'3201':
+  name: Office of National Drug Control Policy
+'3202':
+  name: Occupational Safety and Health Review Commission
+'3203':
+  name: Thrift Depositor Protection Oversight Board
+'3204':
+  name: Office of the Federal Inspector, Alaska Natural Gas Transportation System
+'3205':
+  name: Resolution Trust Corporation
+'3206':
+  name: Office of Personnel Management
+'3207':
+  name: Panama Canal Commission
+'3208':
+  name: Pennsylvania Avenue Development Corporation
+'3209':
+  name: Office of Government Ethics
+'3210':
+  name: United States Postal Service
+'3211':
+  name: Postal Regulatory Commission
+'3212':
+  name: Presidio Trust
+'3213':
+  name: United States Postal Inspection Service
+  parent: United States Postal Service
+'3219':
+  name: Council of the Inspectors General on Integrity and Efficiency
+'3220':
+  name: Railroad Retirement Board
+'3225':
+  name: Court Services and Offender Supervision Agency for the District of Columbia
+'3235':
+  name: Securities and Exchange Commission
+'3240':
+  name: Selective Service System
+'3245':
+  name: Small Business Administration
+'3250':
+  name: Smithsonian Institution
+'3255':
+  name: Office of Special Counsel
+'3260':
+  name: Military Compensation and Retirement Modernization Commission
+'3262':
+  name: National Commission on Military, National, and Public Service
+'3263':
+  name: American Battle Monuments Commission
+'3265':
+  name: U.S. Election Assistance Commission
+'3301':
+  name: U.S. Chemical Safety and Hazard Investigation Board
+'3312':
+  name: Other Temporary Commissions
+'3316':
+  name: Tennessee Valley Authority
+'3320':
+  name: Morris K. Udall and Stewart L. Udall Foundation
+'3327':
+  name: United States Metric Board
+'3330':
+  name: U.S. Trade and Development Agency
+'3335':
+  name: Water Resources Council [INACTIVATED 1982]
+'3410':
+  name: Joint Board for The Enrollment of Actuaries
+'3420':
+  name: Overseas Private Investment Corporation
+'3430':
+  name: National Institute for Literacy
+'3440':
+  name: Office of Director of National Intelligence
+'3450':
+  name: Special Inspector General for Iraq Reconstruction
+'3460':
+  name: Special Inspector General for Afghanistan Reconstruction
+'3470':
+  name: Library of Congress
+'3471':
+  name: U.S. Copyright Office
+  parent: Library of Congress
+'3480':
+  name: National Council on Disability
+'3600':
+  name: Gulf Coast Ecosystem Restoration Council
+'3700':
+  name: U.S. Government Publishing Office
+'4030':
+  name: Financial Stability Oversight Council
+'4040':
+  name: Grants.gov
+'4718':
+  name: Delta Regional Authority
+'5505':
+  name: Extra prefix from existing RMS OMB_NBR
+'5555':
+  name: EEI Communications
+'7100':
+  name: Federal Reserve System
+'7101':
+  name: Extra prefix from existing RMS OMB_NBR
+'9000':
+  name: DOD/GSA/NASA (FAR)
+'9572':
+  name: Denali Commission
+'9999':
+  name: Governmentwide Forms and Regulations
