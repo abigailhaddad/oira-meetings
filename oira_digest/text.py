@@ -1,13 +1,16 @@
-"""Reads text.yaml, where every word a reader sees lives. Code fills the {placeholders}."""
+"""Reads text.yaml, where every word a reader sees lives (the footer line's words are topic-mail's). Code fills the
+{placeholders}."""
 from __future__ import annotations
 
 from pathlib import Path
 
 import yaml
+from topic_mail import how_url
 
 YAML = yaml.safe_load((Path(__file__).parent / "text.yaml").read_text(encoding="utf-8"))
 TOPIC = YAML["topic"]
-HOW = YAML["how_url"]
+SLUG = "oira"         # posts/oira/ and the hub page data-stories.abigailhaddad.com/oira/
+HOW = how_url(SLUG)   # the methods page every email links to (the style check requires it)
 TEXT = YAML["text"]
 
 

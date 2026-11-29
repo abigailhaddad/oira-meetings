@@ -1,44 +1,33 @@
-"""The email workflow opens an issue when a real run fails or is cancelled (the notify job, copied from ota-watch).
-Dry-run and example dispatches are tests and open no issue."""
+"""The email step is topic-mail's send-mode action (automatic runs add --scheduled), and the notify job is
+topic-mail's notify workflow: it opens an issue when a real run fails or is cancelled; dry-run and example dispatches
+are tests and open none."""
 from pathlib import Path
-from types import SimpleNamespace as NS
 
 import yaml
 
 WF = yaml.safe_load((Path(__file__).resolve().parents[1] / ".github" / "workflows" / "oira_digest.yml").read_text())
 NOTIFY = WF["jobs"]["notify"]
+STEP = next(s for s in WF["jobs"]["digest"]["steps"] if s.get("name") == "Build the email")
 
 
-def fires(event, result, example=False, mode=""):
-    """Evaluate the notify job's if: expression, translated to Python, for one run."""
-    expr = NOTIFY["if"].strip().removeprefix("${{").removesuffix("}}")
-    expr = expr.replace("&&", " and ").replace("||", " or ").replace("!inputs", " not inputs").replace("always()", "True")
-    names = {"needs": NS(digest=NS(result=result)), "github": NS(event_name=event), "inputs": NS(example=example, mode=mode)}
-    return eval(expr, {}, names)
+def test_email_step_uses_send_mode_with_scheduled_args():
+    assert STEP["uses"].startswith("abigailhaddad/topic-mail/.github/actions/send-mode@")
+    w = STEP["with"]
+    assert w["scheduled-args"] == "--scheduled"
+    assert "default-mode" not in w   # manual runs default to dry-run, the action's default
+    assert w["example"] == "${{ inputs.example }}" and w["mode"] == "${{ inputs.mode }}"
+    assert w["send-enabled"] == "${{ vars.SEND_ENABLED }}"
+    assert "${{" not in w["run"]   # inputs reach the command through env, not pasted into the script
+    assert STEP["env"]["WEEK"] == "${{ inputs.week }}" and '"$@"' in w["run"]
 
 
-def test_notify_runs_after_the_main_job_with_only_issue_permission():
-    assert NOTIFY["needs"] == "digest"
+def test_notify_job_calls_topic_mail_with_only_issue_permission():
+    assert NOTIFY["uses"].startswith("abigailhaddad/topic-mail/.github/workflows/notify.yml@")
+    assert NOTIFY["needs"] == "digest" and NOTIFY["if"] == "always()"
     assert NOTIFY["permissions"] == {"issues": "write"}
     assert WF["permissions"]["contents"] == "write"          # the workflow's own permissions are unchanged
-    run = NOTIFY["steps"][0]["run"]
-    assert 'title="OIRA meetings email run failed"' in run
-    assert "gh issue comment" in run and "gh issue create" in run   # comments on the open issue, else opens one
-
-
-def test_notify_fires_for_a_failed_or_cancelled_scheduled_run():
-    assert fires("schedule", "failure") and fires("schedule", "cancelled")
-    assert not fires("schedule", "success") and not fires("schedule", "skipped")
-
-
-def test_notify_skips_dry_run_and_example_dispatches_but_not_draft():
-    assert not fires("workflow_dispatch", "failure", mode="dry-run")
-    assert not fires("workflow_dispatch", "failure", example=True, mode="dry-run")
-    assert not fires("workflow_dispatch", "failure", example=True, mode="draft")
-    assert fires("workflow_dispatch", "failure", mode="draft")
-    assert fires("workflow_dispatch", "cancelled", mode="draft")
-
-
-def test_notify_fires_for_a_failed_run_after_the_refresh():
-    assert fires("workflow_run", "failure") and fires("workflow_run", "cancelled")
-    assert not fires("workflow_run", "skipped")   # the refresh itself failed; its own workflow opens that issue
+    w = NOTIFY["with"]
+    assert w["result"] == "${{ needs.digest.result }}"
+    assert w["title"] == "OIRA meetings email run failed"
+    assert w["example"] == "${{ inputs.example == true }}" and w["mode"] == "${{ inputs.mode || '' }}"
+    assert w["show_event"] is True

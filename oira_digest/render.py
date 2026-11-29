@@ -6,10 +6,12 @@ import datetime as dt
 import re
 
 from .facts import MANY, when
+from topic_mail import footer
+
 from .text import HOW, TOPIC, YAML, count, t
 
 ARCHIVE_START = YAML["archive_start"]
-FOOTER = t("footer", how=HOW, repo=YAML["repo_url"])
+FOOTER = footer(HOW, YAML["repo_url"], claude=False)   # code-only topic: no Claude text
 MAX_BULLETS = 6
 
 

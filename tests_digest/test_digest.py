@@ -3,8 +3,10 @@ import datetime as dt
 
 import pandas as pd
 
-from oira_digest import data, facts, posts, render
-from oira_digest.text import TOPIC
+from topic_mail import checks, posts
+
+from oira_digest import data, facts, render
+from oira_digest.text import SLUG, TOPIC, YAML
 
 UTC = dt.timezone.utc
 
@@ -79,9 +81,7 @@ def test_compute_new_updated_first_and_orgs():
     assert subj == f"{TOPIC}: week of November 23, 2026"
     assert body.startswith("This week's OIRA postings include 3 meetings on DHS/CISA's Rule R1")
     assert "## Held" in body and "## Scheduled" in body and render.HOW in body
-    assert body.rstrip().splitlines()[-1] == render.FOOTER   # one footer line, last
-    assert render.FOOTER == ("[How this is made](https://data-stories.abigailhaddad.com/oira/#how) · "
-                             "[Code](https://github.com/abigailhaddad/oira-meetings)")
+    assert not checks.footer_problems(body, render.HOW, YAML["repo_url"], claude=False)   # one footer line, last
     assert render.style_problems(f, subj, body) == []
 
 
@@ -103,7 +103,6 @@ def test_markdown_escaping():
 
 
 def test_post_front_matter(tmp_path):
-    p = posts.write_post(tmp_path, "2026-11-23", f'{TOPIC}: "x"', "body\n", sent_at="2026-11-25T23:00:00Z")
+    p = posts.write_post(tmp_path, TOPIC, SLUG, "2026-11-23", f'{TOPIC}: "x"', "body\n", sent_at="2026-11-25T23:00:00Z")
     assert p == tmp_path / "posts" / "oira" / "2026-11-23.md"
-    t = p.read_text()
-    assert t.startswith(f'---\ntopic: "{TOPIC}"\nslug: oira\nweek: 2026-11-23\nsubject: "{TOPIC}: \\"x\\""\n')
+    assert not checks.post_problems(tmp_path, {SLUG: TOPIC})

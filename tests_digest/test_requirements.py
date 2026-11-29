@@ -1,10 +1,19 @@
-"""topic-mail is pinned to the same commit as every other Federal Data Stories pipeline, so a change to topic-mail's
-main branch cannot change how this email is sent until the pin is moved on purpose."""
+"""topic-mail is pinned to the same commit as every other Federal Data Stories pipeline, in requirements and in every
+uses: line, so a change to topic-mail's main branch cannot change how this email is sent until the pin is moved on
+purpose."""
+import re
 from pathlib import Path
 
-REQS = (Path(__file__).resolve().parents[1] / "requirements-digest.txt").read_text().splitlines()
+ROOT = Path(__file__).resolve().parents[1]
+REQS = (ROOT / "requirements-digest.txt").read_text().splitlines()
+PIN = "3d09370"
 
 
 def test_topic_mail_is_pinned_to_a_commit():
     lines = [line for line in REQS if line.startswith("topic-mail")]
-    assert lines == ["topic-mail @ git+https://github.com/abigailhaddad/topic-mail@dcd7fd5"]
+    assert lines == [f"topic-mail @ git+https://github.com/abigailhaddad/topic-mail@{PIN}"]
+
+
+def test_every_uses_line_has_the_same_pin():
+    uses = re.findall(r"uses:\s*abigailhaddad/topic-mail/(\S+)", (ROOT / ".github/workflows/oira_digest.yml").read_text())
+    assert len(uses) == 2 and all(u.endswith("@" + PIN) for u in uses), uses

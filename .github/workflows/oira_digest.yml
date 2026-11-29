@@ -59,20 +59,22 @@ jobs:
           python-version: "3.12"
       - run: pip install -r requirements-digest.txt
       - run: python -m pytest -q tests_digest
+      # topic-mail's send-mode action picks the arguments: an automatic run (schedule, workflow_run) sends with
+      # --scheduled when SEND_ENABLED is "true", else saves a draft; an example dispatch is a labelled draft plus a
+      # test copy to PREVIEW_TO; any other dispatch uses its mode.
       - name: Build the email
-        run: |
-          set -o pipefail
-          if [ "${{ github.event_name }}" = "schedule" ] || [ "${{ github.event_name }}" = "workflow_run" ]; then
-            if [ "${{ vars.SEND_ENABLED }}" = "true" ]; then MODE=send; else MODE=draft; fi
-            ARGS=(--scheduled --mode "$MODE")
-          elif [ "${{ inputs.example }}" = "true" ]; then
-            if [ -z "$PREVIEW_TO" ]; then echo "::error::PREVIEW_TO secret not set"; exit 1; fi
-            ARGS=(--mode draft --example --preview-to "$PREVIEW_TO")
-          else
-            ARGS=(--mode "${{ inputs.mode }}")
-          fi
-          if [ -n "${{ inputs.week }}" ]; then ARGS+=(--week "${{ inputs.week }}"); fi
-          python -m oira_digest.run "${ARGS[@]}" --out out 2> >(tee out-stderr.log >&2)
+        uses: abigailhaddad/topic-mail/.github/actions/send-mode@3d09370
+        env:
+          WEEK: ${{ inputs.week }}
+        with:
+          run: |
+            if [ -n "$WEEK" ]; then set -- "$@" --week "$WEEK"; fi
+            python -m oira_digest.run "$@" --out out 2> >(tee out-stderr.log >&2)
+          example: ${{ inputs.example }}
+          mode: ${{ inputs.mode }}
+          send-enabled: ${{ vars.SEND_ENABLED }}
+          preview-to: ${{ secrets.PREVIEW_TO }}
+          scheduled-args: --scheduled
       - name: Keep the email and log
         if: always()
         uses: actions/upload-artifact@v4
@@ -100,20 +102,17 @@ jobs:
           exit 1
 
   # A separate job so it also runs when digest hits its timeout (that run ends "cancelled", which a failure() step
-  # inside the job never sees). Copied from ota-watch. Automatic runs (schedule, workflow_run) and manual draft runs
-  # only: dry-run and example dispatches are tests and open no issue.
+  # inside the job never sees): topic-mail's notify workflow. Automatic runs (schedule, workflow_run) and manual draft
+  # runs only: dry-run and example dispatches are tests and open no issue.
   notify:
     needs: digest
-    if: ${{ always() && (needs.digest.result == 'failure' || needs.digest.result == 'cancelled') && (github.event_name == 'schedule' || github.event_name == 'workflow_run' || (github.event_name == 'workflow_dispatch' && !inputs.example && inputs.mode != 'dry-run')) }}
-    runs-on: ubuntu-latest
+    if: always()
+    uses: abigailhaddad/topic-mail/.github/workflows/notify.yml@3d09370
     permissions:
       issues: write
-    steps:
-      - name: Open or comment on issue on failure
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          title="OIRA meetings email run failed"
-          body="Run ${{ needs.digest.result }} (${{ github.event_name }}): $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
-          num=$(gh issue list -R "$GITHUB_REPOSITORY" --state open --search "in:title \"$title\"" --json number -q '.[0].number')
-          if [ -n "$num" ]; then gh issue comment "$num" -R "$GITHUB_REPOSITORY" --body "$body"; else gh issue create -R "$GITHUB_REPOSITORY" --title "$title" --body "$body"; fi
+    with:
+      result: ${{ needs.digest.result }}
+      title: OIRA meetings email run failed
+      example: ${{ inputs.example == true }}
+      mode: ${{ inputs.mode || '' }}
+      show_event: true

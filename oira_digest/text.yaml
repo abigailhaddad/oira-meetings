@@ -2,12 +2,11 @@
 # Code decides what to show and fills the {placeholders}; edit the words here only.
 #
 # topic         the Buttondown tag, exactly; also the post's front-matter topic and the start of the subject
-# how_url       the methods page every email links to (the style check requires it)
+# repo_url      this repo, for the footer's Code link (the footer line itself is topic-mail's)
 # archive_start the date the dataset's first meeting month starts; bullets say "since" it
 # Lists of two are [one, many] for a count.
 
 topic: OIRA meetings
-how_url: https://data-stories.abigailhaddad.com/oira/#how
 repo_url: https://github.com/abigailhaddad/oira-meetings
 archive_start: January 20, 2025
 
@@ -50,4 +49,3 @@ text:
   held_intro: Meetings whose attendee lists or handouts were posted this week.
   scheduled_heading: "## Scheduled"
   scheduled_intro: Newly on the calendar. Attendees and handouts are posted after a meeting is held.
-  footer: "[How this is made]({how}) · [Code]({repo})"

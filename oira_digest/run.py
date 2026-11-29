@@ -18,8 +18,10 @@ import json
 import sys
 from pathlib import Path
 
-from . import data, facts, posts, render
-from .text import t
+from topic_mail import posts
+
+from . import data, facts, render
+from .text import SLUG, TOPIC, t
 
 
 def log(x) -> None:
@@ -65,7 +67,7 @@ def main(argv=None) -> int:
         if week != this:
             log({"nothing_to_do": f"newest revision {cs[0]['rev'][:10]} is from {cs[0]['at']:%Y-%m-%d}, before this week ({this})"})
             return 0
-        if posts.post_path(a.root, week.isoformat()).exists():
+        if posts.post_path(a.root, SLUG, week.isoformat()).exists():
             log({"nothing_to_do": f"week {week} already posted"})
             return 0
 
@@ -90,10 +92,10 @@ def main(argv=None) -> int:
     from topic_mail import send
     subj = (t("example_prefix") if a.example else "") + e["subject"]
     edition = p["week"].isoformat() + ("-example" if a.example else "")
-    r = send(posts.TOPIC, subj[:250], e["body"], edition=edition, mode=a.mode, preview_to=a.preview_to or None)
-    log({"topic": posts.TOPIC, "edition": edition, **{x: r.get(x) for x in ("action", "id", "status")}})
+    r = send(TOPIC, subj[:250], e["body"], edition=edition, mode=a.mode, preview_to=a.preview_to or None)
+    log({"topic": TOPIC, "edition": edition, **{x: r.get(x) for x in ("action", "id", "status")}})
     if a.mode == "send" and posts.was_sent(r):
-        log({"post": str(posts.write_post(a.root, p["week"].isoformat(), e["subject"], e["body"]))})
+        log({"post": str(posts.write_post(a.root, TOPIC, SLUG, p["week"].isoformat(), e["subject"], e["body"]))})
         data.record_sent(a.root, p["week"].isoformat(), p["head"]["rev"], p["base"]["rev"])
     return 0
 
