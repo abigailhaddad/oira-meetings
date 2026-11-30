@@ -5,13 +5,14 @@ from __future__ import annotations
 import datetime as dt
 import re
 
-from .facts import MANY, norm_org, when
+from .facts import MANY, client_in_requestor, norm_org, when
 from .reviews import MAX_OTHER, REVIEW_PAGE
 from topic_mail import footer
 
 from .text import AGENCIES, HOW, TOPIC, YAML, count, t
 
 ARCHIVE_START = YAML["archive_start"]
+ARCHIVE_START_NOTE = YAML["archive_start_note"]
 CONCLUSIONS = YAML["conclusions"]
 FOOTER = footer(HOW, YAML["repo_url"], claude=False)   # code-only topic: no Claude text
 MAX_BULLETS = 6
@@ -116,6 +117,8 @@ def bullets(f: dict, lead_rin: str | None) -> list[str]:
         r = f["rules"][0]
         out.insert(0, t("bullet_lead_total", total=r["total"], start=ARCHIVE_START) if r["total"] > r["week"]
                    else t("bullet_lead_no_other", start=ARCHIVE_START))
+    if out and ARCHIVE_START in out[0]:   # the first mention says what the date is
+        out[0] = out[0].replace(ARCHIVE_START, ARCHIVE_START + ARCHIVE_START_NOTE, 1)
     firsts = [r for r in f["rules"] if r["first"] and r["rin"] != lead_rin]
     if firsts:
         names = "; ".join(f"{esc(r['title'])} ({agency_name(r, short=True)})" for r in firsts[:4])
@@ -137,23 +140,28 @@ def rule_head(r: dict) -> str:
              stage=r["stage"])
 
 
-def held_line(x: dict) -> str:
-    parts = [f"[{short_when(x['when'])}]({x['url']})"]
+def requested(x: dict) -> str:
+    """'requested by X (for Y)'; the client is left out when its name is already in the requestor's text."""
     req = t("requested_by", requestor=esc(x["requestor"])) if x["requestor"] else t("no_requestor")
-    if x["requestor_client"]:
+    if x["requestor_client"] and not client_in_requestor(x["requestor_client"], x["requestor"]):
         req += t("for_client", client=esc(x["requestor_client"]))
-    parts.append(req)
+    return req
+
+
+def held_line(x: dict) -> str:
+    """Parts are separated by ' · ', so a list inside a part can use semicolons."""
+    parts = [f"[{short_when(x['when'])}]({x['url']})", requested(x)]
     if x["status"] == "No Show":
         parts.append(t("marked_no_show"))
     who = []
     if x["outside"]:
-        who.append(t("attending", orgs=", ".join(esc(o) for o in x["outside"])))
+        who.append(t("attending", orgs=t("attending_sep").join(esc(o) for o in x["outside"])))
     if x["individuals"]:
         who.append(count("individuals", x["individuals"]))
     if x["federal"]:
         who.append(t("federal", orgs=", ".join(esc(o) for o in x["federal"])))
     if who:
-        parts.append("; ".join(who))
+        parts += who
     elif x["status"] != "No Show":
         parts.append(t("no_attendees"))
     if x["handouts"]:
@@ -162,20 +170,25 @@ def held_line(x: dict) -> str:
 
 
 def scheduled_line(x: dict) -> str:
-    req = t("requested_by", requestor=esc(x["requestor"])) if x["requestor"] else t("no_requestor")
-    if x["requestor_client"]:
-        req += t("for_client", client=esc(x["requestor_client"]))
-    return f"- [{short_when(x['when'])}]({x['url']}) · {req}"
+    return f"- [{short_when(x['when'])}]({x['url']}) · {requested(x)}"
+
+
+def past_date(x: dict, f: dict) -> bool:
+    """A scheduled meeting dated before the day this edition's data was read (facts' head_date)."""
+    w = when(x["when"])
+    return bool(w) and w.date() < dt.date.fromisoformat(f["head_date"])
 
 
 def section(f: dict, status: str) -> list[str]:
+    """status: 'Held', 'Scheduled' (dated on or after the data's date) or 'Past' (scheduled, dated before it)."""
     out = []
     for r in f["rules"]:
-        ms = [x for x in r["meetings"] if (x["status"] == "Scheduled") == (status == "Scheduled")]
+        ms = [x for x in r["meetings"] if (x["status"] == "Scheduled") == (status != "Held")
+              and (status == "Held" or past_date(x, f) == (status == "Past"))]
         if not ms:
             continue
         out += ["", rule_head(r), ""]
-        out += [scheduled_line(x) if status == "Scheduled" else held_line(x) for x in ms]
+        out += [held_line(x) if status == "Held" else scheduled_line(x) for x in ms]
     return out
 
 
@@ -219,9 +232,12 @@ def body(f: dict, rv: dict | None = None) -> str:
         out += [f"- {b}" for b in bl] + [""]
     if f["held"]:
         out += [t("held_heading"), "", t("held_intro")] + section(f, "Held") + [""]
-    if f["scheduled"]:
-        out += [t("scheduled_heading"), "", t("scheduled_intro")]
-        out += section(f, "Scheduled") + [""]
+    upcoming = section(f, "Scheduled")
+    if upcoming:
+        out += [t("scheduled_heading"), "", t("scheduled_intro")] + upcoming + [""]
+    past = section(f, "Past")
+    if past:
+        out += [t("past_heading"), "", t("past_intro", date=day(dt.date.fromisoformat(f["head_date"])))] + past + [""]
     if rv:
         out += review_section(rv, "arrived", "arrived_heading", "arrived_intro")
         out += review_section(rv, "cleared", "cleared_heading", "cleared_intro")

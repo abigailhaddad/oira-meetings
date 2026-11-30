@@ -127,6 +127,31 @@ def changed_ids(cur: dict, base: dict) -> tuple[list[str], list[str]]:
     return new, upd
 
 
+def _fed_tokens(name: str) -> frozenset[str]:
+    return frozenset(w for w in re.split(r"[\s/|,\-–()]+", name.upper()) if w)
+
+
+def dedupe_federal(names: list[str]) -> list[str]:
+    """Federal affiliations as filed, minus any whose words all appear in another one: "OMB" next to "OMB/OIRA",
+    "OIRA" next to "OMB OIRA". Order is kept. "HHS/ACF" and "HHS/IOS" are both kept."""
+    toks = [_fed_tokens(n) for n in names]
+    out = []
+    for i, n in enumerate(names):
+        if any(toks[i] < toks[j] or (toks[i] == toks[j] and j < i) for j in range(len(names)) if j != i):
+            continue
+        out.append(n)
+    return out
+
+
+def client_in_requestor(client: str, requestor: str) -> bool:
+    """True when the client's name, without a trailing "(ACRONYM)", is already in the requestor's text: "MainStreet
+    ... on behalf of Childcare Providers Association of Michigan" with client "Childcare Providers Association of
+    Michigan (CPAOM)"."""
+    c = re.sub(r"\s*\([^)]*\)\s*$", "", client or "")
+    key = lambda s: " ".join(re.sub(r"[^a-z0-9&]+", " ", s.lower()).split())  # noqa: E731
+    return bool(key(c)) and f" {key(c)} " in f" {key(requestor or '')} "
+
+
 def meeting_record(r, att: pd.DataFrame, docs: pd.DataFrame, base_docs: set[str], fed: set[str], is_new: bool) -> dict:
     a = att[att["participation"] != "Did Not Attend"]
     outside, federal, individuals = [], [], 0
@@ -140,6 +165,7 @@ def meeting_record(r, att: pd.DataFrame, docs: pd.DataFrame, base_docs: set[str]
                 federal.append(name)
         elif norm_org(name) not in {norm_org(x) for x in outside}:
             outside.append(name)
+    federal = dedupe_federal(federal)
     d = docs.sort_values("document_id", key=lambda s: s.astype(int))
     return {
         "meeting_id": r.meeting_id, "rin": r.rin, "rule_title": " ".join(r.rule_title.split()),

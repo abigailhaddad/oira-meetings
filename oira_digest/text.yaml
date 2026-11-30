@@ -10,6 +10,8 @@
 topic: OIRA meetings
 repo_url: https://github.com/abigailhaddad/oira-meetings
 archive_start: January 20, 2025
+# said once per email, the first time the archive start appears
+archive_start_note: " (the start of the current administration)"
 
 conclusions:
   Consistent with Change: cleared with changes
@@ -64,7 +66,9 @@ text:
   for_client: " (for {client})"
   marked_no_show: marked No Show
   attending: "attending: {orgs}"
-  individuals: ["{n} attendee with affiliation self or none", "{n} attendees with affiliation self or none"]
+  individuals: ["{n} attendee with no organization listed", "{n} attendees with no organization listed"]
+  # between the outside organizations attending (one may hold a comma: "Board Chair, Childcare Providers ...")
+  attending_sep: "; "
   federal: "federal: {orgs}"
   no_attendees: no attendees listed
   handouts: "handouts: {links}"
@@ -73,6 +77,10 @@ text:
   held_intro: Meetings whose attendee lists or handouts were posted this week.
   scheduled_heading: "## Scheduled"
   scheduled_intro: Newly on the calendar. Attendees and handouts are posted after a meeting is held.
+  past_heading: "## Posted as scheduled, date already passed"
+  past_intro: >-
+    Newly posted with a date before {date}, when this edition's data was read; reginfo.gov still listed them as
+    scheduled, with no attendees or handouts yet.
 
   # OIRA's review queue (oira_digest/reviews.py): the week before the email's week, from reginfo.gov's review XML.
   arrived_heading: "## Arrived for review"

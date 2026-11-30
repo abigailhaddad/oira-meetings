@@ -84,7 +84,10 @@ def test_compute_new_updated_first_and_orgs():
                            "Homeland Security's Cybersecurity and Infrastructure Security Agency, more than any other "
                            "rule. They were requested by Org A, Org C and Org D.\n")
     assert "DHS/CISA" not in body
-    assert "## Held" in body and "## Scheduled" in body and render.HOW in body
+    # the scheduled meetings are dated Nov 20, before the data was read (Nov 25): they get their own heading
+    assert "## Held" in body and "## Scheduled" not in body and "## Posted as scheduled, date already passed" in body
+    assert "Newly posted with a date before November 25, when this edition's data was read" in body
+    assert render.HOW in body
     assert not checks.footer_problems(body, render.HOW, YAML["repo_url"], claude=False)   # one footer line, last
     assert render.style_problems(f, subj, body) == []
 
@@ -134,3 +137,60 @@ def test_lead_names_at_most_three_requestors():
         "MEMA, The Vehicle Suppliers Association; SEMI; Microsoft and others"
     rule = {"meetings": [{"requestor": "Org B"}, {"requestor": "Org A"}, {"requestor": "Org A Inc."}, {"requestor": ""}]}
     assert render.requestors(rule) == ["Org A", "Org B"]   # most meetings first; one spelling per organization
+
+
+def test_scheduled_split_by_whether_the_date_has_passed():
+    base = tables([mtg("9", "R9")])
+    cur = tables([mtg("9", "R9"), mtg("1", "R1", t="11/19/2026 01:30 PM"), mtg("2", "R1", t="11/30/2026 10:00 AM"),
+                  mtg("3", "R2", t="11/25/2026 09:00 AM")])
+    f = facts.compute(cur, base, dt.date(2026, 11, 25))
+    body = render.body(f)
+    up, past = body.split("## Scheduled")[1].split("## Posted as scheduled, date already passed")
+    assert "Nov 30, 10:00 AM" in up and "Nov 25, 9:00 AM" in up and "Nov 19" not in up   # the data's own day is not past
+    assert "Nov 19, 1:30 PM" in past and "Nov 30" not in past
+
+
+def test_held_line_attendees_clients_federal_and_individuals():
+    """Edition of Nov 23, 2026 (CCDF rule, Nov 13 meeting): affiliations with commas ran together, the client
+    repeated the requestor, "OMB" repeated "OMB/OIRA", and "affiliation self or none" read like a form field."""
+    req = "MainStreet Legislative Consulting Services on behalf of Childcare Providers Association of Michigan"
+    base = tables([mtg("9", "R9")])
+    cur = tables([mtg("9", "R9"), mtg("1", "R1", typ="Completed", req=req, n_att="6") |
+                  {"requestor_client": "Childcare Providers Association of Michigan (CPAOM)"}],
+                 [("", "1", "a", "Board Chair, Childcare Providers Association of Michigan", "Teleconference"),
+                  ("", "1", "b", "Managing Partner, MainStreet Legislative Consulting Services on behalf of CPAOM",
+                   "Teleconference"),
+                  ("", "1", "c", "Self", "Teleconference"), ("", "1", "d", "OMB/OIRA", "Teleconference"),
+                  ("", "1", "e", "HHS/ACF", "Teleconference"), ("", "1", "f", "HHS/IOS", "Teleconference"),
+                  ("", "1", "g", "OMB", "Teleconference")])
+    f = facts.compute(cur, base, dt.date(2026, 11, 25))
+    line = render.held_line(f["meetings"][0])
+    assert f"requested by {req} · " in line and "(for " not in line
+    assert ("attending: Board Chair, Childcare Providers Association of Michigan; Managing Partner, MainStreet "
+            "Legislative Consulting Services on behalf of CPAOM · 1 attendee with no organization listed · "
+            "federal: OMB/OIRA, HHS/ACF, HHS/IOS") in line
+    assert "self or none" not in line
+
+
+def test_client_shown_only_when_not_already_in_the_requestor():
+    assert facts.client_in_requestor("Childcare Providers Association of Michigan (CPAOM)",
+                                     "MainStreet on behalf of Childcare Providers Association of Michigan")
+    assert not facts.client_in_requestor("Evolution Well Services", "Baker Botts L.L.P.")
+    assert render.requested({"requestor": "Baker Botts L.L.P.", "requestor_client": "Evolution Well Services"}) == \
+        "requested by Baker Botts L.L.P. (for Evolution Well Services)"
+
+
+def test_dedupe_federal():
+    assert facts.dedupe_federal(["OMB/OIRA", "HHS/ACF", "HHS/IOS", "OMB"]) == ["OMB/OIRA", "HHS/ACF", "HHS/IOS"]
+    assert facts.dedupe_federal(["EPA", "OMB OIRA", "OIRA"]) == ["EPA", "OMB OIRA"]
+    assert facts.dedupe_federal(["OMB", "DHS", "CISA"]) == ["OMB", "DHS", "CISA"]
+    assert facts.dedupe_federal(["OMB/OIRA", "OMB OIRA"]) == ["OMB/OIRA"]
+
+
+def test_archive_start_explained_once():
+    base = tables([mtg("9", "R9")])
+    cur = tables([mtg("9", "R9")] + [mtg(str(i), "R1") for i in range(1, 4)] + [mtg(str(i), "R2") for i in range(4, 6)])
+    f = facts.compute(cur, base, dt.date(2026, 11, 18))
+    body = render.body(f)
+    assert body.count("January 20, 2025 (the start of the current administration)") == 1
+    assert body.count("January 20, 2025") == 2
