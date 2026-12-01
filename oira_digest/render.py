@@ -126,7 +126,7 @@ def subject(f: dict) -> str:
     if kind == "multi_org":
         kw = dict(org=x["name"])
     else:
-        kw = dict(n=x["week"], title=x["title"], agency=subject_agency(x))
+        kw = dict(title=x["title"], agency=subject_agency(x))
     opts = [o.format(**kw) for o in TEXT[SUBJECT_OPTIONS[kind]]]
     for o in opts:
         s = t("subject", topic=TOPIC, top=o)

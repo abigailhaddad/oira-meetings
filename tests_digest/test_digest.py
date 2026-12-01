@@ -78,7 +78,7 @@ def test_compute_new_updated_first_and_orgs():
     assert [x["meeting_id"] for x in f["no_shows"]] == ["5"]
     subj = render.subject(f)
     body = render.body(f)
-    assert subj == f"{TOPIC}: 3 meetings on Rule R1"   # the lead's rule, no date
+    assert subj == f"{TOPIC}: several meetings on Rule R1"   # the lead's rule, no date, no count
     # OIRA's agency names (agencies.yaml, code 1670) and who asked, in place of DHS/CISA and no requestors
     assert body.startswith("This week's OIRA postings include 3 meetings on Rule R1, a rule from the Department of "
                            "Homeland Security's Cybersecurity and Infrastructure Security Agency, more than any other "
@@ -116,10 +116,13 @@ def test_subject_follows_the_lead_and_fits():
     subj = render.subject(f)
     # the title doesn't fit in 70 characters, and neither does "one Cybersecurity and Infrastructure Security
     # Agency rule": whole options are dropped, never a title cut in half
-    assert subj == f"{TOPIC}: 5 meetings on one rule"
+    assert subj == f"{TOPIC}: one rule has several meetings"
     assert len(subj) <= render.SUBJECT_MAX_CHARS and "…" not in subj
-    f["rules"][0]["agency_code"] = "2000"   # Environmental Protection Agency
-    assert render.subject(f) == f"{TOPIC}: 5 meetings on one Environmental Protection Agency rule"
+    f["rules"][0]["agency_code"] = "2000"   # Environmental Protection Agency: too long for the agency option too
+    assert render.subject(f) == f"{TOPIC}: one rule has several meetings"
+    f["rules"][0]["agency_code"] = "0651"   # the Nov 23 edition's lead
+    assert render.subject(f) == f"{TOPIC}: Patent and Trademark Office rule has several meetings"
+    assert not any(c.isdigit() for c in render.subject(f))   # house rule: no counts in the subject
     assert render.style_problems(f, subj, render.body(f)) == []
 
 
