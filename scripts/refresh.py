@@ -1,13 +1,19 @@
-"""Weekly refresh: re-read the last two months from reginfo.gov, merge into the Hugging Face dataset, upload.
+"""Weekly refresh: re-read the last three months from reginfo.gov, list every older month and re-read any that gained
+a meeting, merge into the Hugging Face dataset, upload.
 
     python scripts/refresh.py            # needs HF_TOKEN
     python scripts/refresh.py --dry-run  # everything except the upload
 
-Hugging Face is the state. The window is the previous month plus this month through today, because
-a meeting can be rescheduled or get handouts after it is first listed. New data wins by meeting_id and
-document_id; rows outside the window, and rows the site no longer lists, are kept. The run stops without
-uploading if a month fails, if the site returns nothing for a window that had meetings, or if it would
-shrink the dataset.
+Hugging Face is the state. The full re-read covers the two previous months plus this month through today, because a
+meeting can be rescheduled or get handouts after it is first listed, or be listed weeks after it took place. Every
+older month back to START is only listed (one or two requests): if the site lists a meeting id we don't hold, that
+month is re-read in full too. (Widened 2026-12-01 from the previous month plus this one, under which a meeting
+reginfo.gov listed more than a month after its date was never picked up. On 2026-12-01 every month from 2025-01-20
+through October 2026 listed exactly the ids we hold, so none had been added late since the Nov 8 backfill; the
+longest posting lag the four weekly refreshes saw was 12 days.) A handout added to a meeting in an older month, with
+no new meeting in that month, is still missed. New data wins by meeting_id and document_id; rows outside what was
+re-read, and rows the site no longer lists, are kept. The run stops without uploading if a month fails, if the site
+returns nothing for a month that had meetings, or if it would shrink the dataset.
 """
 import calendar, csv, datetime, glob, hashlib, json, os, subprocess, sys, time
 import pandas as pd
@@ -18,14 +24,41 @@ REPO = "abigailhaddad/oira-eo12866-meetings"
 B = f"https://huggingface.co/datasets/{REPO}/resolve/main/data/"
 
 
-def window(today):
-    first = today.replace(day=1)
-    prev = (first - datetime.timedelta(days=1))
-    out = []
-    for y, m, end in ((prev.year, prev.month, prev.replace(day=calendar.monthrange(prev.year, prev.month)[1])),
-                      (today.year, today.month, today)):
-        out.append((f"{y}-{m:02d}", f"{m:02d}/01/{y}", end.strftime("%m/%d/%Y")))
+START = datetime.date(2025, 1, 20)   # the dataset's first day (scripts/card.py START, run_backfill.py)
+FULL_MONTHS = 3                      # months re-read in full every week: this one and the two before it
+
+
+def _month(y, m, today):
+    """(tag, start, end) for one month: from START in START's month, through today in today's month."""
+    first = max(datetime.date(y, m, 1), START)
+    end = today if (y, m) == (today.year, today.month) else datetime.date(y, m, calendar.monthrange(y, m)[1])
+    return (f"{y}-{m:02d}", first.strftime("%m/%d/%Y"), end.strftime("%m/%d/%Y"))
+
+
+def window(today, n=FULL_MONTHS):
+    """The n months re-read in full, oldest first, the last through today."""
+    out, y, m = [], today.year, today.month
+    for _ in range(n):
+        if (y, m) >= (START.year, START.month):          # nothing before the dataset's first day
+            out.append(_month(y, m, today))
+        y, m = (y, m - 1) if m > 1 else (y - 1, 12)
+    return out[::-1]
+
+
+def listed_only(today, n=FULL_MONTHS):
+    """Every month from START up to the full window, oldest first: listed each week, re-read only if it gained a meeting."""
+    first_full = window(today, n)[0][0]
+    out, y, m = [], START.year, START.month
+    while f"{y}-{m:02d}" < first_full:
+        out.append(_month(y, m, today))
+        y, m = (y, m + 1) if m < 12 else (y + 1, 1)
     return out
+
+
+def gained(listing, held_ids):
+    """Meeting ids the site's listing (a <month>_search.json) has that we don't hold, sorted."""
+    site = {r["meeting_id"] for r in listing.get("rows_viewall") or []}
+    return sorted(site - set(held_ids))
 
 
 def merge_by_key(old, new, key):
@@ -87,18 +120,30 @@ def main():
     old_d = pd.read_parquet(B + "documents.parquet")
 
     new_m, new_a, new_d = [], [], []
-    for tag, start, end in window(today):
+    plan = [(t, s, e, False) for t, s, e in listed_only(today)] + [(t, s, e, True) for t, s, e in window(today)]
+    reread_old = []
+    for tag, start, end, full in plan:
         if only and tag not in only:
             continue
         for f in glob.glob(os.path.join(ROOT, "data", f"{tag}_*")):
             os.remove(f)  # never merge a stale file from an earlier run
         run(["01_list_month.py", start, end, tag, "nopage"])
-        banner = json.load(open(os.path.join(ROOT, "data", f"{tag}_search.json")))["found_banner"]
+        listing = json.load(open(os.path.join(ROOT, "data", f"{tag}_search.json")))
+        banner = listing["found_banner"]
         had = int((old_m["month"] == tag).sum())
         if banner == 0 and had > 0:
             sys.exit(f"{tag}: site says 0 meetings but we hold {had}; nothing uploaded")
         if banner == 0:
             continue
+        if not full:
+            new_ids = gained(listing, old_m["meeting_id"].astype(str))
+            listed = len({r["meeting_id"] for r in listing.get("rows_viewall") or []})
+            if not new_ids and listed == banner:
+                continue
+            # a meeting we don't hold, or a listing short of the banner (the full read below checks the banner)
+            print(f"{tag}: the site lists {len(new_ids)} meeting(s) we don't hold ({', '.join(new_ids[:10])}), "
+                  f"{listed} of {banner} in its listing; re-reading the month", flush=True)
+            reread_old.append(tag)
         run(["02_fetch_meetings.py", tag])
         mj = json.load(open(os.path.join(ROOT, "data", f"{tag}_meetings.json")))
         if mj["fetch_failures"]:
@@ -152,7 +197,8 @@ def main():
     changed_m = int((ex.astype(str) != was.astype(str)).any(axis=1).sum())
     assert list(nm.columns) == list(old_m.columns), (list(nm.columns), list(old_m.columns))
     summary = dict(as_of=today.isoformat(), meetings=len(meetings), added_meetings=added_m,
-                   changed_meetings=changed_m, documents=len(docs), new_files=len(ops))
+                   changed_meetings=changed_m, documents=len(docs), new_files=len(ops),
+                   older_months_reread=reread_old)
     print(summary)
     os.makedirs(os.path.join(ROOT, "out"), exist_ok=True)
     for name, df in (("meetings", meetings), ("attendees", attendees), ("documents", docs)):

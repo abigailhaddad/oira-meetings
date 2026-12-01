@@ -1,8 +1,12 @@
 name: Refresh OIRA meetings
 
 # Wednesdays 8:00 am Eastern: the newsletter-cron Worker (abigailhaddad/topic-mail cron-trigger/) starts it with a
-# dispatch. Re-reads the previous month and this month from reginfo.gov (about 300 requests,
-# 1.6 seconds apart), merges into the Hugging Face dataset, uploads only if something was added or changed.
+# dispatch. Re-reads the two previous months and this month from reginfo.gov, and lists every older month (re-reading
+# one only if the site lists a meeting we don't hold). Requests go 1.6 seconds apart, one per meeting page and per
+# handout: October 2026 took 207 (104 meetings, 101 handouts) and 6.5 minutes in run 45710337160. The third month adds
+# about 200 requests (6-7 minutes) and listing the older months about 40 (about a minute), so about 500 requests and
+# 17-18 minutes a run, up from about 300 and 10. Merges into the Hugging Face dataset, uploads only if something was
+# added or changed.
 # Needs the HF_TOKEN secret (write access to abigailhaddad/oira-eo12866-meetings). A failed run emails the owner.
 
 on:

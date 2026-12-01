@@ -27,7 +27,7 @@ pretty_name: OIRA EO 12866 meetings and handouts
 
 Meetings the Office of Information and Regulatory Affairs held under Executive Order 12866, from https://www.reginfo.gov, with the attendees and the handouts attached to each meeting page. Not affiliated with OMB, OIRA, GSA or reginfo.gov.
 
-Covers meetings dated {START} onward, last read on {as_of}. A weekly job re-reads the previous month and the current month, because meetings can be rescheduled and documents added later; older months are not re-read.
+Covers meetings dated {START} onward, last read on {as_of}. A weekly job re-reads the current month and the two before it, because meetings can be rescheduled, documents added later, and meetings listed after they took place. Older months are listed each week and re-read only when the site lists a meeting the dataset lacks, so a document added later to a meeting in an older month is missed.
 
 - `data/meetings.parquet`: {n_m:,} meetings, one row each (RIN, agency, rule title, stage, date, requestor and client, counts, link).
 - `data/attendees.parquet`: {n_a:,} attendee rows. Some meetings list none ({no_att:,}).
