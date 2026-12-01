@@ -47,3 +47,6 @@ def test_a_scheduled_dispatch_acts_as_the_scheduled_run():
     assert text.count("event_name") == 1 and "github.event_name != 'workflow_run'" in text
     refresh = (root / "refresh.yml").read_text()   # no inputs: a dispatched refresh is the scheduled one
     assert "event_name" not in refresh and "inputs." not in refresh
+    # only the Worker schedules: no GitHub schedule on either workflow
+    assert set(WF[True]) == {"workflow_run", "workflow_dispatch"}
+    assert set(yaml.safe_load(refresh)[True]) == {"workflow_dispatch"}

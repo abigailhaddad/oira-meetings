@@ -1,13 +1,13 @@
 # The "OIRA meetings" topic of the Federal Data Stories newsletter (oira_digest/).
 #
-# Runs right after each successful "Refresh OIRA meetings" run (scheduled Wednesdays 13:00 UTC, but GitHub has been
-# starting it 7 to 9 hours late), with a fallback on Thursdays 14:00 UTC. A run does nothing unless the newest Hugging
+# Runs right after each successful "Refresh OIRA meetings" run (Wednesdays 8:00 am Eastern), with a fallback on
+# Thursdays 9:00 am Eastern. A run does nothing unless the newest Hugging
 # Face revision was committed this week (UTC) and the week has no post in posts/oira/ yet; a week with no newly posted
 # meetings sends nothing. An automatic run SENDS only when the repository variable SEND_ENABLED is "true"; otherwise it
 # saves a Buttondown draft.
 #
-# The newsletter-cron Worker (abigailhaddad/topic-mail cron-trigger/) starts the refresh and the Thursday fallback on
-# time; its dispatch of this workflow has scheduled: true, so it acts exactly as the scheduled run.
+# The newsletter-cron Worker (abigailhaddad/topic-mail cron-trigger/) starts the refresh and the Thursday fallback
+# with a dispatch; its dispatch of this workflow has scheduled: true, so it acts as an automatic run.
 #
 # Other manual runs never send: dry-run writes out/ (uploaded as a run artifact); draft saves a draft; example saves a draft
 # labelled [Example] (edition <week>-example) and emails a test copy to the PREVIEW_TO secret only.
@@ -20,8 +20,6 @@ on:
   workflow_run:
     workflows: ["Refresh OIRA meetings"]
     types: [completed]
-  schedule:
-    - cron: "0 14 * * 4"
   workflow_dispatch:
     inputs:
       week:

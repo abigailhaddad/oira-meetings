@@ -1,12 +1,11 @@
 name: Refresh OIRA meetings
 
-# Wednesdays 13:00 UTC. Re-reads the previous month and this month from reginfo.gov (about 300 requests,
+# Wednesdays 8:00 am Eastern: the newsletter-cron Worker (abigailhaddad/topic-mail cron-trigger/) starts it with a
+# dispatch. Re-reads the previous month and this month from reginfo.gov (about 300 requests,
 # 1.6 seconds apart), merges into the Hugging Face dataset, uploads only if something was added or changed.
 # Needs the HF_TOKEN secret (write access to abigailhaddad/oira-eo12866-meetings). A failed run emails the owner.
 
 on:
-  schedule:
-    - cron: "0 13 * * 3"
   workflow_dispatch:
 
 permissions:
