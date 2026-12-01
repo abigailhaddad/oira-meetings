@@ -31,3 +31,19 @@ def test_notify_job_calls_topic_mail_with_only_issue_permission():
     assert w["title"] == "OIRA meetings email run failed"
     assert w["example"] == "${{ inputs.example == true }}" and w["mode"] == "${{ inputs.mode || '' }}"
     assert w["show_event"] is True
+
+
+def test_a_scheduled_dispatch_acts_as_the_scheduled_run():
+    # The newsletter-cron Worker (abigailhaddad/topic-mail cron-trigger/) starts the Thursday fallback with a dispatch,
+    # scheduled: true, because GitHub's schedule fired hours late or not at all. send-mode gives it an automatic run's
+    # arguments (--scheduled, send with SEND_ENABLED "true") and notify treats it as a real run.
+    assert WF[True]["workflow_dispatch"]["inputs"]["scheduled"] == {
+        "description": "Act as the scheduled run (used by the newsletter-cron Worker)", "type": "boolean", "default": False}
+    assert STEP["with"]["scheduled"] == "${{ inputs.scheduled }}"
+    assert NOTIFY["with"]["scheduled"] == "${{ inputs.scheduled == true }}"
+    root = Path(__file__).resolve().parents[1] / ".github" / "workflows"
+    text = (root / "oira_digest.yml").read_text()
+    # the only event test: a failed refresh's workflow_run does nothing; a dispatch always runs
+    assert text.count("event_name") == 1 and "github.event_name != 'workflow_run'" in text
+    refresh = (root / "refresh.yml").read_text()   # no inputs: a dispatched refresh is the scheduled one
+    assert "event_name" not in refresh and "inputs." not in refresh
