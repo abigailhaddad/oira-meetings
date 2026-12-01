@@ -87,7 +87,7 @@ def lead_pick(f: dict) -> tuple[str | None, dict | None]:
 
 
 # Most inboxes show 60-70 characters of a subject on a phone (the same cap as federal-ja-documents, 2026-11-29).
-SUBJECT_MAX_CHARS = 70
+SUBJECT_MAX_CHARS = 85   # 2026-12-01: room for "most on the <rule> rule" (the rule, not "one rule")
 # Words a subject cut short should not end on.
 _DANGLING = frozenset({"a", "an", "and", "or", "of", "the", "for", "on", "in", "to", "at", "by", "with", "under",
                        "after", "from", "as", "its", "their", "while", "amid", "up"})
@@ -123,6 +123,24 @@ def most(f: dict, top: dict) -> bool:
     return len(rules) == 1 or rules[1]["week"] < top["week"]
 
 
+_BOILERPLATE = re.compile(
+    r"^(?:(?:proposed|final|interim final)\s+)?(?:amendments?|revisions?|updates?|changes|modifications?)\s+to\s+(?:the\s+)?"
+    r"(?:implementing\s+)?(?:regulations|rules)(?:\s+of\s+practice)?\s+(?:for|before|under|implementing|governing)\s+"
+    r"(?:the\s+)?", re.I)
+_ACRONYM = re.compile(r"\(([A-Z][A-Z0-9&-]{2,})\)\s*(.*)$")
+
+
+def core_title(title: str) -> str:
+    """The rule's own subject from its title, for a subject line it doesn't fit whole (2026-12-01: "one rule has the
+    most meetings" named nothing). Words only from the title: the acronym the title defines and what follows it
+    ("CIRCIA Reporting Requirements"); else the title without a leading "Amendments to the Implementing Regulations
+    for" ("Section 106 of the National Historic Preservation Act"); a trailing "Rule" is dropped (the subject adds it)."""
+    t = " ".join((title or "").split())
+    m = _ACRONYM.search(t)
+    core = (m.group(1) + (" " + m.group(2) if m.group(2) else "")) if m else _BOILERPLATE.sub("", t)
+    return re.sub(r"\s+(?:rule|rules)$", "", core, flags=re.I).strip() or t
+
+
 def subject(f: dict) -> str:
     """'<topic>: <the lead, short>'. No date. The first option for the lead's kind that fits SUBJECT_MAX_CHARS;
     otherwise the last, cut at a word. A 'many' lead whose rule has the most meetings uses the 'most' options. No
@@ -135,7 +153,7 @@ def subject(f: dict) -> str:
     if kind == "multi_org":
         kw = dict(org=x["name"])
     else:
-        kw = dict(title=x["title"], agency=subject_agency(x), acronym=x["agency"].rsplit("/", 1)[-1])
+        kw = dict(title=x["title"], agency=subject_agency(x), core=core_title(x["title"]))
     opts = [o.format(**kw) for o in TEXT[SUBJECT_OPTIONS[kind]]]
     for o in opts:
         s = t("subject", topic=TOPIC, top=o)

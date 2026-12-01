@@ -29,24 +29,25 @@ text:
   # subject within render.SUBJECT_MAX_CHARS is used, so list them longest first; with none short enough, the last
   # is cut at a word. No count (house rule: no counts in the subject; a lead rule has 3 or more meetings, facts.MANY,
   # so "several", or "the most" when no other rule has as many, as the lead says). Rule {title}, OIRA's name for the
-  # rule's agency {agency} (without its parent), the data's short name for it {acronym} ("PTO" for "DOC/PTO"),
+  # rule's agency {agency} (without its parent), the rule's own subject {core} (render.core_title: the title without its "Amendments to the Implementing Regulations
+  # for" opening, or the acronym it defines; 2026-12-01: "one rule has the most meetings" named nothing),
   # organization {org}: the lead's. No short agency names such as "ACHP": the email never spells them out. 2026-12-01: "one rule has several meetings" (Nov 16) and "Patent and Trademark
   # Office rule has several meetings" (Nov 23) named neither the rule nor that it had the most; a rule's title rarely
   # fits, so the agency, or its short name, stands in.
   subject: "{topic}: {top}"
   subject_most:
     - "{title} has the most meetings"
+    - "most on the {core} rule"
     - "{agency} rule has the most meetings"
-    - "one rule has the most meetings"
   subject_many:
     - "several meetings on {title}"
+    - "several meetings on the {core} rule"
     - "{agency} rule has several meetings"
-    - "one rule has several meetings"
   subject_first:
     - "{title} on the meeting calendar for the first time"
-    - "{agency} rule on the meeting calendar for the first time"
+    - "the {core} rule on the meeting calendar for the first time"
+    - "the {core} rule new to the meeting calendar"
     - "{agency} rule new to the meeting calendar"
-    - "a rule new to the meeting calendar"
   subject_multi_org:
     - "{org} has meetings on more than one rule"
     - "one organization has meetings on more than one rule"
