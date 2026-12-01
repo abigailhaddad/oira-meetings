@@ -117,8 +117,8 @@ def test_subject_follows_the_lead_and_fits():
     f = facts.compute(cur, tables([]), dt.date(2026, 11, 25))
     subj = render.subject(f)
     # the title doesn't fit in 70 characters, and neither does "Cybersecurity and Infrastructure Security Agency rule
-    # ...": whole options are dropped, never a title cut in half; the data's short name for the agency stands in
-    assert subj == f"{TOPIC}: CISA rule has the most meetings"
+    # ...": whole options are dropped, never a title cut in half; no short agency name (the email never spells it out)
+    assert subj == f"{TOPIC}: one rule has the most meetings"
     assert len(subj) <= render.SUBJECT_MAX_CHARS and "…" not in subj
     f["rules"][0]["agency_code"] = "0651"   # the Nov 23 edition's lead
     assert render.subject(f) == f"{TOPIC}: Patent and Trademark Office rule has the most meetings"
@@ -132,7 +132,7 @@ def test_subject_follows_the_lead_and_fits():
 # PTO's PTAB rule, 5 meetings, next 4.
 @pytest.mark.parametrize("agency,code,title,want", [
     ("3010-ACHP", "3010", "Amendments to the Implementing Regulations for Section 106 of the National Historic "
-     "Preservation Act", "ACHP rule has the most meetings"),
+     "Preservation Act", "one rule has the most meetings"),   # never "ACHP rule": the email never spells ACHP out
     ("0651-DOC/PTO", "0651", LONG, "Patent and Trademark Office rule has the most meetings"),
     ("2060-EPA/OAR", "2060", "Nonroad Combustion Turbines Rule", "Nonroad Combustion Turbines Rule has the most meetings"),
 ])
