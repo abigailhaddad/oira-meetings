@@ -6,7 +6,7 @@ import datetime as dt
 import re
 
 from .facts import MANY, client_in_requestor, norm_org, when
-from .reviews import MAX_OTHER, REVIEW_PAGE
+from .reviews import MAX_SHOWN, REVIEW_PAGE
 from topic_mail import footer
 
 from .text import AGENCIES, HOW, TEXT, TOPIC, YAML, count, t
@@ -268,16 +268,17 @@ def review_line(r: dict, cleared: bool) -> str:
 
 
 def review_section(rv: dict, which: str, heading: str, intro: str) -> list[str]:
-    """Every flagged review, then at most MAX_OTHER others; the rest are counted and linked to reginfo.gov."""
+    """Every flagged review, then others up to MAX_SHOWN lines in all (rv's order). When that cuts the list, a note
+    says how many of how many are listed, from the same lists the lines come from."""
     rs = rv[which]
     out = [t(heading), "", t(intro, start=day(rv["start"]), end=day(rv["end"])), ""]
     if not rs:
         return out + [t("reviews_none"), ""]
     shown = [r for r in rs if r["flag"]]
-    shown += [r for r in rs if not r["flag"]][:MAX_OTHER]
+    shown += [r for r in rs if not r["flag"]][:max(0, MAX_SHOWN - len(shown))]
     out += [review_line(r, which == "cleared") for r in shown]
     if len(rs) > len(shown):
-        out += ["", t("reviews_more", n=len(rs) - len(shown), url=REVIEW_PAGE)]
+        out += ["", t("reviews_more", shown=len(shown), total=len(rs), n=len(rs) - len(shown), url=REVIEW_PAGE)]
     return out + [""]
 
 

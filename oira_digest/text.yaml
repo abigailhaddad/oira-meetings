@@ -110,4 +110,4 @@ text:
   review_es: economically significant
   review_major: major rule
   reviews_none: OIRA's files list none.
-  reviews_more: "{n} more on [reginfo.gov's regulatory review page]({url})."
+  reviews_more: "{shown} of {total} listed; {n} more on [reginfo.gov's regulatory review page]({url})."
