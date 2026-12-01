@@ -28,13 +28,20 @@ text:
   # shows. No date: the email's own date shows it. For each kind of lead, the first option that keeps the whole
   # subject within render.SUBJECT_MAX_CHARS is used, so list them longest first; with none short enough, the last
   # is cut at a word. No count (house rule: no counts in the subject; a lead rule has 3 or more meetings, facts.MANY,
-  # so "several"). Rule {title}, OIRA's name for the rule's agency {agency} (without its parent),
-  # organization {org}: the lead's.
+  # so "several", or "the most" when no other rule has as many, as the lead says). Rule {title}, OIRA's name for the
+  # rule's agency {agency} (without its parent), the data's short name for it {acronym} ("PTO" for "DOC/PTO"),
+  # organization {org}: the lead's. 2026-12-01: "one rule has several meetings" (Nov 16) and "Patent and Trademark
+  # Office rule has several meetings" (Nov 23) named neither the rule nor that it had the most; a rule's title rarely
+  # fits, so the agency, or its short name, stands in.
   subject: "{topic}: {top}"
+  subject_most:
+    - "{title} has the most meetings"
+    - "{agency} rule has the most meetings"
+    - "{acronym} rule has the most meetings"
   subject_many:
     - "several meetings on {title}"
     - "{agency} rule has several meetings"
-    - "one rule has several meetings"
+    - "{acronym} rule has several meetings"
   subject_first:
     - "{title} on the meeting calendar for the first time"
     - "{agency} rule on the meeting calendar for the first time"

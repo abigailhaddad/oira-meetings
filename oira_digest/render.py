@@ -108,7 +108,7 @@ def cut_at_word(s: str, n: int) -> str:
 
 
 SUBJECT_OPTIONS = {"many": "subject_many", "first": "subject_first", "multi_org": "subject_multi_org",
-                   "quiet": "subject_quiet"}   # lead_pick()'s kind: its text.yaml options
+                   "quiet": "subject_quiet", "most": "subject_most"}   # lead_pick()'s kind: its text.yaml options
 
 
 def subject_agency(r: dict) -> str:
@@ -117,16 +117,25 @@ def subject_agency(r: dict) -> str:
     return a["name"] if a else r["agency"]
 
 
+def most(f: dict, top: dict) -> bool:
+    """Whether the lead's rule has more meetings this week than any other (the lead then says so)."""
+    rules = f["rules"]
+    return len(rules) == 1 or rules[1]["week"] < top["week"]
+
+
 def subject(f: dict) -> str:
     """'<topic>: <the lead, short>'. No date. The first option for the lead's kind that fits SUBJECT_MAX_CHARS;
-    otherwise the last, cut at a word. No meetings: the topic name alone."""
+    otherwise the last, cut at a word. A 'many' lead whose rule has the most meetings uses the 'most' options. No
+    meetings: the topic name alone."""
     kind, x = lead_pick(f)
     if kind is None:
         return TOPIC
+    if kind == "many" and most(f, x):
+        kind = "most"
     if kind == "multi_org":
         kw = dict(org=x["name"])
     else:
-        kw = dict(title=x["title"], agency=subject_agency(x))
+        kw = dict(title=x["title"], agency=subject_agency(x), acronym=x["agency"].rsplit("/", 1)[-1])
     opts = [o.format(**kw) for o in TEXT[SUBJECT_OPTIONS[kind]]]
     for o in opts:
         s = t("subject", topic=TOPIC, top=o)
@@ -140,7 +149,7 @@ def lead(f: dict) -> tuple[str, str | None]:
     rules = f["rules"]
     kind, top = lead_pick(f)
     if kind == "many":
-        alone = len(rules) == 1 or rules[1]["week"] < top["week"]
+        alone = most(f, top)
         s = t("lead_many", n=top["week"], agency=agency_name(top), title=esc(top["title"]),
               alone=t("lead_many_alone") if alone else "", first=t("lead_many_first") if top["first"] else "")
         who = requestors(top)

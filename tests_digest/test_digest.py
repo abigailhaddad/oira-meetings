@@ -1,6 +1,8 @@
 """Tests for oira_digest on small made-up tables (no network)."""
 import datetime as dt
 
+import pytest
+
 import pandas as pd
 
 from topic_mail import checks, posts
@@ -20,8 +22,8 @@ def tables(meetings, attendees=(), documents=()):
     return {"meetings": m, "attendees": a, "documents": d}
 
 
-def mtg(i, rin, t="11/20/2026 01:00 PM", typ="Scheduled", req="Org A", n_att="0", title=None):
-    return {"meeting_id": i, "rin": rin, "meeting_datetime": t, "agency": "1670-DHS/CISA", "rule_title": title or f"Rule {rin}",
+def mtg(i, rin, t="11/20/2026 01:00 PM", typ="Scheduled", req="Org A", n_att="0", title=None, agency="1670-DHS/CISA"):
+    return {"meeting_id": i, "rin": rin, "meeting_datetime": t, "agency": agency, "rule_title": title or f"Rule {rin}",
             "stage": "Final Rule Stage", "meeting_type": typ, "requestor": req, "n_attendees": n_att, "url": f"u{i}"}
 
 
@@ -78,7 +80,7 @@ def test_compute_new_updated_first_and_orgs():
     assert [x["meeting_id"] for x in f["no_shows"]] == ["5"]
     subj = render.subject(f)
     body = render.body(f)
-    assert subj == f"{TOPIC}: several meetings on Rule R1"   # the lead's rule, no date, no count
+    assert subj == f"{TOPIC}: Rule R1 has the most meetings"   # the lead's rule, no date, no count
     # OIRA's agency names (agencies.yaml, code 1670) and who asked, in place of DHS/CISA and no requestors
     assert body.startswith("This week's OIRA postings include 3 meetings on Rule R1, a rule from the Department of "
                            "Homeland Security's Cybersecurity and Infrastructure Security Agency, more than any other "
@@ -114,16 +116,45 @@ def test_subject_follows_the_lead_and_fits():
     cur = tables([mtg(str(i), "R1", title=LONG) for i in range(5)] + [mtg("9", "R2")])
     f = facts.compute(cur, tables([]), dt.date(2026, 11, 25))
     subj = render.subject(f)
-    # the title doesn't fit in 70 characters, and neither does "one Cybersecurity and Infrastructure Security
-    # Agency rule": whole options are dropped, never a title cut in half
-    assert subj == f"{TOPIC}: one rule has several meetings"
+    # the title doesn't fit in 70 characters, and neither does "Cybersecurity and Infrastructure Security Agency rule
+    # ...": whole options are dropped, never a title cut in half; the data's short name for the agency stands in
+    assert subj == f"{TOPIC}: CISA rule has the most meetings"
     assert len(subj) <= render.SUBJECT_MAX_CHARS and "…" not in subj
-    f["rules"][0]["agency_code"] = "2000"   # Environmental Protection Agency: too long for the agency option too
-    assert render.subject(f) == f"{TOPIC}: one rule has several meetings"
     f["rules"][0]["agency_code"] = "0651"   # the Nov 23 edition's lead
-    assert render.subject(f) == f"{TOPIC}: Patent and Trademark Office rule has several meetings"
+    assert render.subject(f) == f"{TOPIC}: Patent and Trademark Office rule has the most meetings"
     assert not any(c.isdigit() for c in render.subject(f))   # house rule: no counts in the subject
     assert render.style_problems(f, subj, render.body(f)) == []
+
+
+# 2026-12-01 review: the subjects of the Nov 16 and Nov 23 editions ("one rule has several meetings", "Patent and
+# Trademark Office rule has several meetings") named neither the rule nor that it had the most. The leads, as
+# reginfo.gov's data gave them (rebuilt with --week): Nov 16, ACHP's Section 106 rule, 5 meetings, next rule 3; Nov 23,
+# PTO's PTAB rule, 5 meetings, next 4.
+@pytest.mark.parametrize("agency,code,title,want", [
+    ("3010-ACHP", "3010", "Amendments to the Implementing Regulations for Section 106 of the National Historic "
+     "Preservation Act", "ACHP rule has the most meetings"),
+    ("0651-DOC/PTO", "0651", LONG, "Patent and Trademark Office rule has the most meetings"),
+    ("2060-EPA/OAR", "2060", "Nonroad Combustion Turbines Rule", "Nonroad Combustion Turbines Rule has the most meetings"),
+])
+def test_subject_says_which_rule_has_the_most(agency, code, title, want):
+    cur = tables([mtg(str(i), "R1", title=title, agency=agency) for i in range(5)] + [mtg("9", "R2"), mtg("8", "R2"),
+                                                                                       mtg("7", "R2")])
+    f = facts.compute(cur, tables([]), dt.date(2026, 11, 25))
+    assert f["rules"][0]["agency_code"] == code
+    subj = render.subject(f)
+    assert subj == f"{TOPIC}: {want}" and len(subj) <= render.SUBJECT_MAX_CHARS
+    assert render.style_problems(f, subj, render.body(f)) == []
+    assert "more than any other rule" in render.lead(f)[0]
+
+
+def test_subject_when_rules_tie_says_several():
+    cur = tables([mtg(str(i), "R1", title=LONG, agency="0651-DOC/PTO") for i in range(3)] +
+                 [mtg(str(i), "R2", title="Other Rule") for i in range(5, 8)])
+    f = facts.compute(cur, tables([]), dt.date(2026, 11, 25))
+    lead_text, rin = render.lead(f)
+    assert "more than any other rule" not in lead_text and "most" not in render.subject(f)
+    assert render.subject(f) in (f"{TOPIC}: Patent and Trademark Office rule has several meetings",
+                                 f"{TOPIC}: several meetings on Other Rule")
 
 
 def test_subject_first_on_calendar():
