@@ -24,7 +24,25 @@ conclusions:
   Exempt from Executive Order: exempt from the executive order
 
 text:
-  subject: "{topic}: week of {week}"
+  # The subject: the topic name, then a short line about the lead (render.subject), from the same facts the lead
+  # shows. No date: the email's own date shows it. For each kind of lead, the first option that keeps the whole
+  # subject within render.SUBJECT_MAX_CHARS is used, so list them longest first; with none short enough, the last
+  # is cut at a word. {n} meetings, rule {title}, OIRA's name for the rule's agency {agency} (without its parent),
+  # organization {org}: the lead's.
+  subject: "{topic}: {top}"
+  subject_many:
+    - "{n} meetings on {title}"
+    - "{n} meetings on one {agency} rule"
+    - "{n} meetings on one rule"
+  subject_first:
+    - "{title} on the meeting calendar for the first time"
+    - "{agency} rule on the meeting calendar for the first time"
+    - "{agency} rule new to the meeting calendar"
+    - "a rule new to the meeting calendar"
+  subject_multi_org:
+    - "{org} has meetings on more than one rule"
+    - "one organization has meetings on more than one rule"
+  subject_quiet: [a quiet week]
   example_prefix: "[Example] "
 
   # A rule's agency, by OIRA's own names (agencies.yaml, looked up by the code before the hyphen in the data's

@@ -76,9 +76,9 @@ def test_compute_new_updated_first_and_orgs():
     assert [o["name"] for o in f["multi_orgs"]] == ["Org A"] and set(f["multi_orgs"][0]["rules"]) == {"R1", "R3"}
     assert [x["meeting_id"] for x in f["late"]] == ["1"]   # held Nov 10, attendees first seen by Nov 25
     assert [x["meeting_id"] for x in f["no_shows"]] == ["5"]
-    subj = render.subject(dt.date(2026, 11, 23))
+    subj = render.subject(f)
     body = render.body(f)
-    assert subj == f"{TOPIC}: week of November 23, 2026"
+    assert subj == f"{TOPIC}: 3 meetings on Rule R1"   # the lead's rule, no date
     # OIRA's agency names (agencies.yaml, code 1670) and who asked, in place of DHS/CISA and no requestors
     assert body.startswith("This week's OIRA postings include 3 meetings on Rule R1, a rule from the Department of "
                            "Homeland Security's Cybersecurity and Infrastructure Security Agency, more than any other "
@@ -101,8 +101,58 @@ def test_unchanged_week_is_empty():
 def test_style_catches_counts():
     f = {"rules": [], "multi_orgs": [], "meetings": []}
     assert render.style_problems(f, f"{TOPIC}: 12 new", "x\n\n" + render.HOW)
-    assert render.style_problems(f, f"{TOPIC}: week of November 23, 2026", "3 rules and 4 groups\n" + render.HOW)
-    assert render.style_problems(f, f"{TOPIC}: week of November 23, 2026", "x\n## Top 5\n" + render.HOW)
+    assert render.style_problems(f, TOPIC, "3 rules and 4 groups\n" + render.HOW)
+    assert render.style_problems(f, TOPIC, "x\n## Top 5\n" + render.HOW)
+
+
+# ---- the subject (2026-11-30): topic name + the lead, short; no date ----
+
+LONG = "Revision to Rules of Practice before the Patent Trial and Appeal Board"
+
+
+def test_subject_follows_the_lead_and_fits():
+    cur = tables([mtg(str(i), "R1", title=LONG) for i in range(5)] + [mtg("9", "R2")])
+    f = facts.compute(cur, tables([]), dt.date(2026, 11, 25))
+    subj = render.subject(f)
+    # the title doesn't fit in 70 characters, and neither does "one Cybersecurity and Infrastructure Security
+    # Agency rule": whole options are dropped, never a title cut in half
+    assert subj == f"{TOPIC}: 5 meetings on one rule"
+    assert len(subj) <= render.SUBJECT_MAX_CHARS and "…" not in subj
+    f["rules"][0]["agency_code"] = "2000"   # Environmental Protection Agency
+    assert render.subject(f) == f"{TOPIC}: 5 meetings on one Environmental Protection Agency rule"
+    assert render.style_problems(f, subj, render.body(f)) == []
+
+
+def test_subject_first_on_calendar():
+    base = tables([mtg("1", "R1")])
+    cur = tables([mtg("1", "R1"), mtg("2", "R2", title="Short Rule")])
+    f = facts.compute(cur, base, dt.date(2026, 11, 25))
+    assert render.lead(f)[1] == "R2"
+    assert render.subject(f) == f"{TOPIC}: Short Rule on the meeting calendar for the first time"
+
+
+def test_subject_with_no_meetings_is_the_topic_name():
+    t = tables([mtg("1", "R1")])
+    assert render.subject(facts.compute(t, t, dt.date(2026, 11, 25))) == TOPIC
+
+
+def test_cut_at_word_no_ellipsis_no_dangling_word():
+    assert render.cut_at_word("one two three", 13) == "one two three"
+    assert render.cut_at_word("one two three", 9) == "one two"
+    assert render.cut_at_word("one two three", 7) == "one two"
+    assert render.cut_at_word("meetings on the Board", 16) == "meetings"   # not "meetings on the"
+    assert "…" not in render.cut_at_word("a b c d e f g h i j", 5)
+
+
+def test_subject_checks():
+    lead = "This week's OIRA postings include 5 meetings on Rule 106, a rule from the Agency."
+    assert render.subject_problems(f"{TOPIC}: 5 meetings on Rule 106", lead) == []
+    assert any("date" in p for p in render.subject_problems(f"{TOPIC}: week of November 23, 2026", lead))
+    assert any("date" in p for p in render.subject_problems(f"{TOPIC}: 5 meetings by Nov 23", lead))
+    assert any("number the lead" in p for p in render.subject_problems(f"{TOPIC}: 6 meetings on Rule 106", lead))
+    assert any("longer than" in p for p in render.subject_problems(f"{TOPIC}: 5 meetings on " + LONG, lead))
+    # a date that is part of the lead's own rule title is allowed
+    assert render.subject_problems(f"{TOPIC}: Rule of March 5", "Rule of March 5 (Agency) is on the calendar") == []
 
 
 def test_markdown_escaping():

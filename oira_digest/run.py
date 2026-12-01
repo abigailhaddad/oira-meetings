@@ -35,7 +35,7 @@ def build(cs: list[dict], sent: list[dict]) -> dict:
     f = facts.compute(cur, base, p["head"]["at"].date())
     rv, rv_log = reviews.load(p["week"]) if f["meetings"] else (None, {"reviews": "not read: no meetings this week"})
     log(rv_log)   # reviews_omitted: the email goes out without the review sections
-    subj = render.subject(p["week"])
+    subj = render.subject(f)
     text = render.body(f, rv) if f["meetings"] else ""
     return {"pick": p, "facts": f, "reviews": rv, "subject": subj, "body": text,
             "problems": render.style_problems(f, subj, text) if text else []}

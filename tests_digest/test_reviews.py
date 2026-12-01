@@ -130,7 +130,7 @@ def test_email_with_and_without_the_review_sections():
     from oira_digest import facts
     cur = tables([mtg("1", "R1"), mtg("2", "R2")])
     f = facts.compute(cur, tables([]), dt.date(2026, 11, 25))
-    subj = render.subject(WEEK)
+    subj = render.subject(f)
     rv, _ = loaded()
     with_rv, without = render.body(f, rv), render.body(f)
     assert "## Arrived for review" in with_rv and "## Cleared review" in with_rv

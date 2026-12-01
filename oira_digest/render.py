@@ -9,7 +9,7 @@ from .facts import MANY, client_in_requestor, norm_org, when
 from .reviews import MAX_OTHER, REVIEW_PAGE
 from topic_mail import footer
 
-from .text import AGENCIES, HOW, TOPIC, YAML, count, t
+from .text import AGENCIES, HOW, TEXT, TOPIC, YAML, count, t
 
 ARCHIVE_START = YAML["archive_start"]
 ARCHIVE_START_NOTE = YAML["archive_start_note"]
@@ -68,19 +68,78 @@ def requestors(r: dict) -> list[str]:
     return [e[0] for e in sorted(seen.values(), key=lambda e: (-e[1], e[2]))]
 
 
-def week_label(week: dt.date) -> str:
-    return f"{week:%B} {week.day}, {week.year}"
+def lead_pick(f: dict) -> tuple[str | None, dict | None]:
+    """What the lead is about: ('many', rule), ('first', rule), ('multi_org', organization), ('quiet', rule) or
+    (None, None) when there are no meetings. lead() and subject() both use it, so the subject is always about the
+    lead."""
+    rules = f["rules"]
+    top = rules[0] if rules else None
+    if top and top["week"] >= MANY:
+        return "many", top
+    firsts = [r for r in rules if r["first"]]
+    if firsts:
+        return "first", firsts[0]
+    if f["multi_orgs"]:
+        return "multi_org", f["multi_orgs"][0]
+    if top:
+        return "quiet", top
+    return None, None
 
 
-def subject(week: dt.date) -> str:
-    return t("subject", topic=TOPIC, week=week_label(week))
+# Most inboxes show 60-70 characters of a subject on a phone (the same cap as federal-ja-documents, 2026-11-29).
+SUBJECT_MAX_CHARS = 70
+# Words a subject cut short should not end on.
+_DANGLING = frozenset({"a", "an", "and", "or", "of", "the", "for", "on", "in", "to", "at", "by", "with", "under",
+                       "after", "from", "as", "its", "their", "while", "amid", "up"})
+
+
+def cut_at_word(s: str, n: int) -> str:
+    """s cut at a word boundary to at most n characters, with no ellipsis and no small word or punctuation left
+    dangling at the cut."""
+    s = " ".join(s.split())
+    if len(s) <= n:
+        return s
+    words = s[:n + 1].split()
+    if s[n] != " ":   # the last word runs past n
+        words.pop()
+    while words and (words[-1].lower().strip(",;:") in _DANGLING or words[-1] in {"—", "-", "–", "&"}):
+        words.pop()
+    return " ".join(words).rstrip(",;:—–-")
+
+
+SUBJECT_OPTIONS = {"many": "subject_many", "first": "subject_first", "multi_org": "subject_multi_org",
+                   "quiet": "subject_quiet"}   # lead_pick()'s kind: its text.yaml options
+
+
+def subject_agency(r: dict) -> str:
+    """OIRA's name for the rule's agency, without its parent department (the data's acronym if OIRA's list lacks it)."""
+    a = AGENCIES.get(r.get("agency_code", ""))
+    return a["name"] if a else r["agency"]
+
+
+def subject(f: dict) -> str:
+    """'<topic>: <the lead, short>'. No date. The first option for the lead's kind that fits SUBJECT_MAX_CHARS;
+    otherwise the last, cut at a word. No meetings: the topic name alone."""
+    kind, x = lead_pick(f)
+    if kind is None:
+        return TOPIC
+    if kind == "multi_org":
+        kw = dict(org=x["name"])
+    else:
+        kw = dict(n=x["week"], title=x["title"], agency=subject_agency(x))
+    opts = [o.format(**kw) for o in TEXT[SUBJECT_OPTIONS[kind]]]
+    for o in opts:
+        s = t("subject", topic=TOPIC, top=o)
+        if len(s) <= SUBJECT_MAX_CHARS:
+            return s
+    return cut_at_word(t("subject", topic=TOPIC, top=opts[-1]), SUBJECT_MAX_CHARS)
 
 
 def lead(f: dict) -> tuple[str, str | None]:
     """(lead sentence, rin it is about or None). At most one number outside rule titles and organization names."""
     rules = f["rules"]
-    top = rules[0] if rules else None
-    if top and top["week"] >= MANY:
+    kind, top = lead_pick(f)
+    if kind == "many":
         alone = len(rules) == 1 or rules[1]["week"] < top["week"]
         s = t("lead_many", n=top["week"], agency=agency_name(top), title=esc(top["title"]),
               alone=t("lead_many_alone") if alone else "", first=t("lead_many_first") if top["first"] else "")
@@ -88,17 +147,16 @@ def lead(f: dict) -> tuple[str, str | None]:
         if who:
             s += t("lead_many_by", who=name_list([esc(w) for w in who]))
         return s, top["rin"]
-    firsts = [r for r in rules if r["first"]]
-    if firsts:
-        r = firsts[0]
+    if kind == "first":
+        r = top
         who = requestors(r)
         by = t("lead_first_by", who=name_list([esc(w) for w in who])) if who else ""
         return t("lead_first", title=esc(r["title"]), agency=agency_name(r, short=True), by=by), r["rin"]
-    if f["multi_orgs"]:
-        o = f["multi_orgs"][0]
+    if kind == "multi_org":
+        o = top
         titles = list(o["rules"].values())
         return t("lead_multi_org", name=esc(o["name"]), a=esc(titles[0]), b=esc(titles[1])), None
-    if top:
+    if kind == "quiet":
         x = top["meetings"][0]
         return t("lead_quiet", requestor=esc(x["requestor"]), title=esc(top["title"]),
                  agency=agency_name(top, short=True)), top["rin"]
@@ -248,9 +306,8 @@ def body(f: dict, rv: dict | None = None) -> str:
 def style_problems(f: dict, subj: str, text: str) -> list[str]:
     """House-style checks the email must pass before it is saved or sent."""
     probs = []
-    if re.search(r"\d", re.sub(r"week of [A-Z][a-z]+ \d{1,2}, \d{4}", "", subj)):
-        probs.append("subject has a number other than the week's date")
     first = text.split("\n", 1)[0]
+    probs += subject_problems(subj, first)
     stripped = first
     for r in f["rules"]:
         stripped = stripped.replace(esc(r["title"]), "").replace(agency_name(r), "").replace(r["agency"], "")
@@ -266,3 +323,22 @@ def style_problems(f: dict, subj: str, text: str) -> list[str]:
     if HOW not in text:
         probs.append("no methods link")
     return probs
+
+
+MONTHS = ("January|February|March|April|May|June|July|August|September|October|November|December"
+          "|Jan|Feb|Mar|Apr|Jun|Jul|Aug|Sept?|Oct|Nov|Dec")
+DATE_RE = re.compile(rf"\b(?:{MONTHS})\.? \d{{1,2}}\b|\b[Ww]eek (?:of|ending)\b")
+
+
+def subject_problems(subj: str, lead_text: str) -> list[str]:
+    """No date; at most SUBJECT_MAX_CHARS; every number in the subject is in the lead (the top item)."""
+    out = []
+    if any(m.group() not in lead_text for m in DATE_RE.finditer(subj)):   # unless the top item shows it
+        out.append(f"subject has a date: {subj!r}")
+    if len(subj) > SUBJECT_MAX_CHARS:
+        out.append(f"subject longer than {SUBJECT_MAX_CHARS} characters ({len(subj)}): {subj!r}")
+    have = set(re.findall(r"\d+", lead_text))
+    for n in re.findall(r"\d+", subj):
+        if n not in have:
+            out.append(f"subject has a number the lead doesn't: {n!r}")
+    return out
