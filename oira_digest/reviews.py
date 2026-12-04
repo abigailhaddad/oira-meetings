@@ -26,9 +26,11 @@ matched on (RIN, received date). If either search fails, or its row count disagr
 "es" is None for every review: no line says "economically significant", major rules alone go first, and the log
 says why (es_omitted).
 
-Order and cap (which decides what MAX_SHOWN keeps): flagged first, then by stage (final and interim final rules,
-proposed rules, prerules, then notices: guidance, notices of intent and the like), then by date, then RIN. Every
-flagged review is shown; past MAX_SHOWN lines the rest are counted in a note ("25 of 36 listed").
+Order: flagged first, then by stage (final and interim final rules, proposed rules, prerules, then notices:
+guidance, notices of intent and the like), then by date, then RIN. The email lists every review (rank.py picks the
+few it describes; render.py collapses the rest by agency); there is no cap.
+Also kept per review: "deadline" (OIRA's LEGAL_DEADLINE: None, Statutory or Judicial) and "days" (received to
+completed, for a concluded review).
 
 If a file can't be fetched or parsed, or OIRA's file is older than the end of the window, load() returns None with
 the reason, and the email goes out without these sections.
@@ -51,7 +53,6 @@ YEAR = "EO_RULE_COMPLETED_{year}"
 LAST_30_SAFE_DAYS = 28   # a window starting within this many days of OIRA's run date is inside the last-30-days file
 NOTICE = "Notice"
 STAGE_ORDER = ["Final Rule", "Interim Final Rule", "Final Rule No Material Change", "Proposed Rule", "Prerule", NOTICE]
-MAX_SHOWN = 25           # per section: every flagged review, then others up to this many lines in all
 ES_FORM = "https://www.reginfo.gov/public/do/eoAdvancedSearchMain"
 ES_SEARCH = "https://www.reginfo.gov/public/do/eoAdvancedSearch"
 SEARCH_URL = "https://www.reginfo.gov/public/Forward?SearchTarget=RegReview&textfield={rin}"
@@ -88,7 +89,7 @@ def parse(xml: bytes) -> tuple[dt.date | None, list[dict]]:
         out.append({"rin": g("RIN"), "title": g("TITLE"), "agency_code": g("AGENCY_CODE"), "stage": g("STAGE"),
                     "major": g("MAJOR") == "Yes",
                     "received": _date(a.findtext("DATE_RECEIVED")), "completed": _date(a.findtext("DATE_COMPLETED")),
-                    "decision": g("DECISION")})
+                    "decision": g("DECISION"), "deadline": g("LEGAL_DEADLINE")})
     return _date(root.get("RUNDATE")), out
 
 
@@ -174,7 +175,7 @@ def stage_rank(stage: str) -> float:
 def compute(pending: list[dict], concluded: list[dict], start: dt.date, end: dt.date,
             es: set[tuple[str, dt.date]] | None = None) -> dict:
     """{"arrived": [...], "cleared": [...]}, each review once. es: (RIN, received) of the economically significant
-    reviews, or None when the search couldn't be read. Order (which decides what the MAX_SHOWN cap keeps): flagged
+    reviews, or None when the search couldn't be read. Order: flagged
     first, then by stage (STAGE_ORDER; notices last), then by date, then RIN."""
     by_key: dict[tuple, dict] = {}
     for r in pending + concluded:          # a concluded record replaces a pending one for the same review
@@ -185,6 +186,7 @@ def compute(pending: list[dict], concluded: list[dict], start: dt.date, end: dt.
         r["flag"] = bool(r["es"]) or r["major"]
         r["url"] = SEARCH_URL.format(rin=r["rin"])
         r["agency"] = r["agency_code"]     # what render.agency_name shows if agencies.yaml lacks the code
+        r["days"] = (r["completed"] - r["received"]).days if r["completed"] and r["received"] else None   # under review
 
     def pick(field):
         rs = [r for r in reviews if r[field] and start <= r[field] <= end]
