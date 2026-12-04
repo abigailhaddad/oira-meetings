@@ -27,6 +27,8 @@ FOOTER = footer(HOW, YAML["repo_url"], claude=False)   # code-only topic: no Cla
 MAX_NAMES = 3      # requestors named in the lead; more become "and others"
 MAX_NOTED = 4      # lines under "Also noted"
 SHARED_PREFIX_MIN = 3   # titles sharing leading words, in a group at least this big, say them once
+TAIL_SHOWN = 5          # 2026-12-04, the owner: cap the review lists at the bottom and link to the rest
+TAIL_AGENCIES = 3       # departments named in a review list's summary; the rest are counted
 
 
 def esc(s: str) -> str:
@@ -308,6 +310,9 @@ def rule_link(it: dict, abstracts: dict) -> str:
     return a["url"] if a else (review_url(it) if it["reviews"] else it["url"])
 
 
+from .reviews import REVIEW_PAGE  # noqa: E402
+
+
 def review_url(it: dict) -> str:
     from .reviews import SEARCH_URL
     return SEARCH_URL.format(rin=it["rin"])
@@ -432,10 +437,45 @@ def review_group_line(rs: list[dict], cleared: bool, used: set) -> str:
 base_stage = rank.base_stage
 
 
+def department(r: dict) -> str:
+    """The top-level agency a review is counted under in a summary: the parent department when there is one."""
+    a = AGENCIES.get(r.get("agency_code", ""))
+    if not a:
+        return r["agency"]
+    return a.get("parent") or a["name"]
+
+
+def join_all(items: list[str]) -> str:
+    """'a, b and c' with every item named (name_list stops at MAX_NAMES; a count must not)."""
+    return items[0] if len(items) == 1 else ", ".join(items[:-1]) + " and " + items[-1]
+
+
+def tail_summary(rest: list[dict], which: str, used: set) -> str:
+    """One sentence on the reviews not described above: how many by department (the biggest few, then the rest
+    counted), and by stage (arrived) or how the review ended (cleared). Counts only; every number is from the list."""
+    from collections import Counter
+    by_dept = Counter(department(r) for r in rest).most_common()
+    named = by_dept[:TAIL_AGENCIES] if len(by_dept) > TAIL_AGENCIES + 1 else by_dept
+    others = by_dept[len(named):]
+    parts = [t("count_item", n=n, what=esc(d)) for d, n in named]
+    if others:
+        parts.append(t("count_others", n=sum(n for _, n in others), k=len(others)))
+    if which == "cleared":
+        kinds = Counter(conclusion(r["decision"]) if r["decision"] else t("why_ended") for r in rest).most_common()
+    else:
+        kinds = Counter(stage_label(base_stage(r["stage"]), used) for r in rest).most_common()
+    for k, _ in kinds:
+        used.add(k)
+    if which != "cleared":      # "7 proposed rules", "2 notices", "1 final rule"
+        kinds = [(re.sub(r"\b(rule|notice)\b", r"\1s", k, count=1) if n > 1 else k, n) for k, n in kinds]
+    return t("tail_summary_cleared" if which == "cleared" else "tail_summary_arrived", n=len(rest), depts=join_all(parts),
+             kinds=join_all([t("count_item", n=n, what=k) for k, n in kinds]))
+
+
 def review_section(rv: dict, which: str, heading: str, intro: str, skip: set, used: set) -> list[str]:
-    """The reviews not already described above (skip: their RINs). Under an italic label (the stage for rules that
-    arrived; how OIRA's review ended for rules that cleared), one line for each agency's alike reviews; rv's order
-    (flagged first, then by stage) decides the order of labels and lines."""
+    """The reviews not already described above (skip: their RINs): a one-sentence count by department and by stage
+    or outcome, then the first TAIL_SHOWN in rv's order (flagged first, then by stage), one line each, then a link
+    to OIRA's full list for the rest."""
     rs = rv[which]
     out = [t(heading), "", t(intro, start=day(rv["start"]), end=day(rv["end"])), ""]
     if not rs:
@@ -443,21 +483,22 @@ def review_section(rv: dict, which: str, heading: str, intro: str, skip: set, us
     rest = [r for r in rs if r["rin"] not in skip]
     if not rest:
         return out + [t("reviews_all_above"), ""]
-    labels: dict[str, dict[tuple, list[dict]]] = {}
-    for r in rest:
-        if which == "cleared":
-            label = conclusion(r["decision"]) if r["decision"] else t("why_ended")
-            used.add(label)
-            sub = (r["agency_code"] or r["agency"], base_stage(r["stage"]), bool(r["es"]), r["major"])
-        else:
-            label = stage_label(base_stage(r["stage"]), used)
-            sub = (r["agency_code"] or r["agency"], bool(r["es"]), r["major"])
-        labels.setdefault(label, {}).setdefault(sub, []).append(r)
-    for label, subs in labels.items():
-        out += [t("review_label", label=cap_first(label)), ""]
-        out += [review_group_line(g, which == "cleared", used) for g in subs.values()] + [""]
-    if len(rest) < len(rs):
-        out += [t("reviews_some_above"), ""]
+    out += [tail_summary(rest, which, used), ""]
+    groups: dict[tuple, list[dict]] = {}
+    for r in rest:      # alike reviews share a line: same agency, stage, flags (and, cleared, the same outcome)
+        key = (r["agency_code"] or r["agency"], base_stage(r["stage"]), bool(r["es"]), r["major"])
+        groups.setdefault(key + ((r["decision"],) if which == "cleared" else ()), []).append(r)
+    shown = 0
+    for g in groups.values():
+        if shown >= TAIL_SHOWN:
+            break
+        how = g[0]["decision"] if which == "cleared" else ""
+        out.append(review_group_line(g, which == "cleared", used)
+                   + (t("tail_outcome", how=conclusion(how)) if how else ""))
+        shown += len(g)
+    out.append("")
+    if len(rest) > shown:
+        out += [t("tail_more", n=len(rest) - shown, url=REVIEW_PAGE), ""]
     return out
 
 

@@ -150,20 +150,16 @@ def test_review_lines():
     cleared = render.review_section(rv, "cleared", "cleared_heading", "cleared_intro", set(), set())
     assert arrived[0] == "## Also sent to OIRA for review" and cleared[0] == "## Also finished OIRA review"
     assert "November 16" in arrived[2] and "November 22" in arrived[2]
-    # under an italic label: how OIRA's review ended for cleared rules, the stage for arrived ones
-    assert "*Cleared with changes*" in cleared and "*Cleared without changes*" in cleared
-    assert "*Withdrawn from review*" in cleared and "*Final rule*" in arrived
+    # a count sentence first: by department, then by stage (arrived) or how the review ended (cleared)
+    assert arrived[4].startswith(f"{len(rv['arrived'])} more: ") and "By stage: " in arrived[4]
+    assert cleared[4].startswith(f"{len(rv['cleared'])} more: ") and "How the reviews ended: " in cleared[4]
+    assert "and others" not in arrived[4] + cleared[4]
     line = next(x for x in cleared if "0938-AV84" in x)
-    assert line == ("- Centers for Medicare & Medicaid Services, Department of Health and Human Services · notice · "
+    assert line.removesuffix(" (cleared with changes)") == ("- Centers for Medicare & Medicaid Services, Department of Health and Human Services · notice · "
                     "economically significant · major rule: "
                     "[0938-AV84](https://www.reginfo.gov/public/Forward?SearchTarget=RegReview&textfield=0938-AV84) "
                     "CY 2027 Inpatient Hospital Deductible and Hospital and Extended Care Services Coinsurance Amounts "
                     "(CMS-8092)")
-    label = lambda rin: next(cleared[:cleared.index(x)][::-1] for x in cleared if rin in x)   # noqa: E731
-    assert next(x for x in label("3060-AL94") if x.startswith("*")) == "*Cleared without changes*"
-    assert next(x for x in label("3206-AP00") if x.startswith("*")) == "*Withdrawn from review*"
-    assert next(x for x in label("1018-BH42") if x.startswith("*")) == \
-        "*Concluded because of a statutory or judicial deadline*"
     # the link is the RIN only, never the title; arrived lines carry no conclusion
     for x in _lines(arrived) + _lines(cleared):
         for text in re.findall(r"\[([^\]]+)\]\(", x):
@@ -179,7 +175,7 @@ def test_every_conclusion_in_the_data_has_plain_words_and_others_show_as_written
     r = dict(done[0], decision="Some New Action", es=False, major=False, flag=False, url="u", agency="X")
     out = render.review_section({"start": dt.date(2026, 11, 16), "end": dt.date(2026, 11, 22), "arrived": [],
                                  "cleared": [r]}, "cleared", "cleared_heading", "cleared_intro", set(), set())
-    assert "*Some New Action*" in out
+    assert "1 Some New Action" in "\n".join(out) and "(Some New Action)" in "\n".join(out)
 
 
 def _many(n_plain, n_flag=0):
@@ -194,24 +190,29 @@ def _section(rs, skip=()):
     return render.review_section(rv, "arrived", "arrived_heading", "arrived_intro", set(skip), set())
 
 
-@pytest.mark.parametrize("n_plain,n_flag", [(0, 0), (1, 0), (25, 0), (26, 0), (23, 3), (40, 30)])
-def test_every_review_has_its_rin_in_the_list_no_cap(n_plain, n_flag):
-    """There is no cap: every review's RIN is in the section (the old email's 25-line cap and its "N of M listed" note
-    are gone, so nothing is dropped), and alike reviews share a line."""
+@pytest.mark.parametrize("n_plain,n_flag", [(0, 0), (1, 0), (5, 0), (6, 0), (23, 3), (40, 30)])
+def test_review_list_is_counted_capped_and_linked(n_plain, n_flag):
+    """2026-12-04, the owner: cap the list. Every review is counted in the summary sentence; at least the first
+    TAIL_SHOWN appear (whole alike groups), and the rest are counted in a link to OIRA's full list."""
     rs = _many(n_plain, n_flag)
     out = "\n".join(_section(rs))
-    assert all(f"[{r['rin']}](" in out for r in rs)
-    assert not re.search(r"\d+ of \d+ listed", out)
     if not rs:
         assert YAML["text"]["reviews_none"] in out
-    assert len(_lines(_section(rs))) <= 2     # same agency and stage: one line for the flagged, one for the rest
+        return
+    assert f"{len(rs)} more: " in out
+    shown = [r for r in rs if f"[{r['rin']}](" in out]
+    assert len(shown) >= min(len(rs), render.TAIL_SHOWN)
+    if len(shown) < len(rs):
+        assert f"The other {len(rs) - len(shown)} are on [reginfo.gov's regulatory review page]" in out
+    else:
+        assert "The other" not in out
 
 
 def test_reviews_described_above_are_not_repeated_but_say_so():
     rs = _many(2, 1)
     out = _section(rs, skip={rs[0]["rin"]})
     assert rs[0]["rin"] not in "\n".join(out) and rs[1]["rin"] in "\n".join(out)
-    assert YAML["text"]["reviews_some_above"] in out
+    assert "2 more: " in "\n".join(out)
     assert YAML["text"]["reviews_all_above"] in _section(rs, skip={r["rin"] for r in rs})
 
 
@@ -231,3 +232,9 @@ def test_email_with_and_without_the_review_sections():
     # the most significant rule leads: here a review OIRA finished (economically significant and major), not R1
     assert "CY 2027 Inpatient Hospital Deductible" in render.lead(f, rv)[0] and "R1" not in render.lead(f, rv)[0]
     assert "R1" in render.lead(f)[0]          # without the review files the lead is about the meetings
+
+
+def test_stage_counts_are_plural():
+    rs = _many(3) + [dict(_many(1)[0], rin="0000-BB01", stage="Proposed Rule")]
+    out = "\n".join(_section(rs))
+    assert "3 final rules" in out and "1 proposed rule." in out

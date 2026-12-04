@@ -182,14 +182,18 @@ text:
   cleared_intro: "Rules whose OIRA review ended between {start} and {end}, apart from those above, with how it ended."
   review_entry: "[{rin}]({url}) {title}"
   review_colon: ": "
-  review_label: "*{label}*"
   # three or more alike that start with the same words: say the words once
   review_shared: 'titles all begin "{prefix}": {entries}'
   review_es: economically significant
   review_major: major rule
+  count_item: "{n} {what}"
+  count_others: "{n} from {k} other agencies"
+  tail_summary_arrived: "{n} more: {depts}. By stage: {kinds}."
+  tail_summary_cleared: "{n} more: {depts}. How the reviews ended: {kinds}."
+  tail_outcome: " ({how})"
+  tail_more: "The other {n} are on [reginfo.gov's regulatory review page]({url})."
   reviews_none: OIRA's files list none.
   reviews_all_above: Every one is described above.
-  reviews_some_above: The others in OIRA's list for those dates are described above.
 
   terms_intro: "Terms used here:"
   term: "*{term}*: {means}"
