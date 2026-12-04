@@ -143,3 +143,21 @@ def test_reconcile_finds_what_a_rebuild_dropped():
     probs = reconcile_edition.reconcile(gone, new)
     assert any("9999-ZZ99" in p for p in probs)
     assert reconcile_edition.reconcile(old.replace("cleared with changes", "withdrawn from review"), new)   # a lost conclusion
+
+
+def test_trim_does_not_stop_inside_a_citation():
+    from oira_digest.abstracts import trim
+    a = ("The Ryan Haight Online Pharmacy Consumer Protection Act of 2008 (the Act) (Pub. L. 110-425) amended the "
+         "Controlled Substances Act. The Act allows a special registration for telemedicine. " + "More text here. " * 30)
+    out = trim(a)
+    assert out.count("(") == out.count(")") and not out.endswith("(Pub.")
+    assert out.startswith("The Ryan Haight") and "110-425)" in out
+
+
+def test_a_final_rule_described_in_proposal_words_says_so():
+    from oira_digest import render
+    abstracts = {"X": {"abstract": "FSIS is proposing to amend the pork inspection regulations.", "url": "u"}}
+    final = render.what_it_does({"rin": "X", "stage": "Final Rule"}, abstracts)
+    proposed = render.what_it_does({"rin": "X", "stage": "Proposed Rule"}, abstracts)
+    assert "written when the rule was proposed" in final and "FSIS is proposing" in final
+    assert "written when" not in proposed

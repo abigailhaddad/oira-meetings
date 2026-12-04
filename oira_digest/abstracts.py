@@ -26,7 +26,8 @@ HARD_MAX = 300       # a first sentence longer than this is cut at a comma or se
 
 # Abbreviations whose period does not end a sentence.
 _ABBR = ("U.S.", "e.g.", "i.e.", "No.", "Nos.", "Sec.", "Secs.", "v.", "Inc.", "Corp.", "Co.", "Ltd.", "St.", "Dr.",
-         "Mr.", "Ms.", "Mrs.", "Jr.", "Sr.", "vs.", "etc.", "approx.", "Fed.", "Reg.", "Stat.", "D.C.", "a.m.", "p.m.")
+         "Mr.", "Ms.", "Mrs.", "Jr.", "Sr.", "vs.", "etc.", "approx.", "Fed.", "Reg.", "Stat.", "D.C.", "a.m.", "p.m.", "Pub.", "L.", "Pt.", "Ch.", "Art.",
+         "al.", "Jan.", "Feb.", "Aug.", "Sept.", "Oct.", "Nov.", "Dec.")
 
 
 def fetch_page(url: str) -> str:
@@ -77,7 +78,8 @@ def trim(text: str, limit: int = TRIM_AT) -> str:
         return ""
     out = ss[0]
     for s in ss[1:]:
-        if len(out) + 1 + len(s) > limit:
+        # never stop inside an open parenthesis: "(the Act) (Pub." is not the end of anything
+        if len(out) + 1 + len(s) > limit and out.count("(") <= out.count(")"):
             break
         out += " " + s
     if len(out) <= HARD_MAX:

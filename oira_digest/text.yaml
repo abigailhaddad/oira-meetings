@@ -122,6 +122,7 @@ text:
 
   top_item: "## Top item"
   top_what: "*What it does* (the agency's own description on reginfo.gov): {what}"
+  written_at_proposal: "(The agency's description, written when the rule was proposed.) {what}"
   top_why: "*Why it stands out:* {why}."
   top_links: "[RIN {rin} on reginfo.gov]({url}){review}"
   top_links_review: " · [OIRA's review of it]({url})"

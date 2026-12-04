@@ -13,6 +13,8 @@ from topic_mail import checks, footer
 
 from . import rank
 from .abstracts import trim
+
+FINAL_STAGES = {"Final Rule", "Interim Final Rule", "Final Rule No Material Change"}
 from .facts import MANY, client_in_requestor, norm_org, when
 from .text import AGENCIES, HOW, TEXT, TOPIC, YAML, count, t
 
@@ -272,9 +274,19 @@ def why_phrases(it: dict, used: set, with_total: bool = False) -> list[str]:
     return out
 
 
+# An agenda abstract written when the rule was proposed, shown for a rule now at a final stage
+PROPOSAL_WORDS = re.compile(r"\bpropos(?:es|ed|ing|al)\b|\brequest(?:s|ing)? comments?\b|\bseeks? comments?\b|"
+                            r"\bnotice of proposed rulemaking\b|\bNPRM\b", re.I)
+
+
 def what_it_does(it: dict, abstracts: dict) -> str:
     a = abstracts.get(it["rin"])
-    return esc(trim(a["abstract"])) if a else ""
+    if not a:
+        return ""
+    text = trim(a["abstract"])
+    if it["stage"] in FINAL_STAGES and PROPOSAL_WORDS.search(text):
+        return t("written_at_proposal", what=esc(text))
+    return esc(text)
 
 
 def featured_line(it: dict, abstracts: dict, used: set) -> str:
