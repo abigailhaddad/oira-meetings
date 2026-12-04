@@ -82,13 +82,13 @@ def test_compute_new_updated_first_and_orgs():
     body = render.body(f)
     assert subj == f"{TOPIC}: Rule R1 has the most meetings"   # the lead's rule, no date, no count
     # OIRA's agency names (agencies.yaml, code 1670) and who asked, in place of DHS/CISA and no requestors
-    assert body.startswith("This week's OIRA postings include 3 meetings on Rule R1, a rule from the Department of "
-                           "Homeland Security's Cybersecurity and Infrastructure Security Agency, more than any other "
-                           "rule. They were requested by Org A, Org C and Org D.\n")
+    assert body.startswith("## Top item\n\nThis week's OIRA postings include 3 meetings on Rule R1, a rule from the "
+                           "Department of Homeland Security's Cybersecurity and Infrastructure Security Agency, more "
+                           "than any other rule. They were requested by Org A, Org C and Org D.\n")
     assert "DHS/CISA" not in body
-    # the scheduled meetings are dated Nov 20, before the data was read (Nov 25): they get their own heading
-    assert "## Held" in body and "## Scheduled" not in body and "## Posted as scheduled, date already passed" in body
-    assert "Newly posted with a date before November 25, when this edition's data was read" in body
+    # the scheduled meetings are dated Nov 20, before the data was read (Nov 25): they are said to be past their date
+    assert "## Meetings posted this week" in body and "- scheduled:" not in body
+    assert "- still listed as scheduled when the data was read on November 25, after the date: " in body
     assert render.HOW in body
     assert not checks.footer_problems(body, render.HOW, YAML["repo_url"], claude=False)   # one footer line, last
     assert render.style_problems(f, subj, body) == []
@@ -229,7 +229,8 @@ def test_scheduled_split_by_whether_the_date_has_passed():
                   mtg("3", "R2", t="11/25/2026 09:00 AM")])
     f = facts.compute(cur, base, dt.date(2026, 11, 25))
     body = render.body(f)
-    up, past = body.split("## Scheduled")[1].split("## Posted as scheduled, date already passed")
+    up = "\n".join(x for x in body.split("\n") if x.startswith("- scheduled: "))      # one line per rule
+    past = "\n".join(x for x in body.split("\n") if x.startswith("- still listed as scheduled"))
     assert "Nov 30, 10:00 AM" in up and "Nov 25, 9:00 AM" in up and "Nov 19" not in up   # the data's own day is not past
     assert "Nov 19, 1:30 PM" in past and "Nov 30" not in past
 
@@ -272,12 +273,13 @@ def test_dedupe_federal():
 
 
 def test_archive_start_explained_once():
-    base = tables([mtg("9", "R9")])
-    cur = tables([mtg("9", "R9")] + [mtg(str(i), "R1") for i in range(1, 4)] + [mtg(str(i), "R2") for i in range(4, 6)])
+    base = tables([mtg("9", "R9"), mtg("8", "R1")])
+    cur = tables([mtg("9", "R9"), mtg("8", "R1")] + [mtg(str(i), "R1") for i in range(1, 4)] +
+                 [mtg(str(i), "R2") for i in range(4, 6)])
     f = facts.compute(cur, base, dt.date(2026, 11, 18))
     body = render.body(f)
     assert body.count("January 20, 2025 (the start of the current administration)") == 1
-    assert body.count("January 20, 2025") == 2
+    assert body.count("January 20, 2025") == 1
 
 
 def test_core_title_uses_only_the_titles_words():

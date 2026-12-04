@@ -13,7 +13,7 @@
 # labelled [Example] (edition <week>-example) and emails a test copy to the PREVIEW_TO secret only.
 #
 # Secrets: BUTTONDOWN_API_KEY (draft/send/example), PREVIEW_TO (a secret so the address stays out of this public
-# repo's logs). No AI key: the email is written by code.
+# repo's logs). No AI key: the email is written by code; descriptions are reginfo.gov abstracts.
 name: OIRA meetings email
 
 on:
