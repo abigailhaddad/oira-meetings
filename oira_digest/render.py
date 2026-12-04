@@ -279,14 +279,16 @@ PROPOSAL_WORDS = re.compile(r"\bpropos(?:es|ed|ing|al)\b|\brequest(?:s|ing)? com
                             r"\bnotice of proposed rulemaking\b|\bNPRM\b", re.I)
 
 
+def described_at_proposal(it: dict, text: str) -> bool:
+    return it["stage"] in FINAL_STAGES and bool(PROPOSAL_WORDS.search(text))
+
+
 def what_it_does(it: dict, abstracts: dict) -> str:
     a = abstracts.get(it["rin"])
     if not a:
         return ""
     text = trim(a["abstract"])
-    if it["stage"] in FINAL_STAGES and PROPOSAL_WORDS.search(text):
-        return t("written_at_proposal", what=esc(text))
-    return esc(text)
+    return t("written_at_proposal", what=esc(text)) if described_at_proposal(it, text) else esc(text)
 
 
 def featured_line(it: dict, abstracts: dict, used: set) -> str:
@@ -318,9 +320,11 @@ def cap_first(s: str) -> str:
 def top_block(it: dict, abstracts: dict, used: set) -> list[str]:
     """What the top rule does (its abstract), why it stands out, and the links to its pages."""
     out = []
-    what = what_it_does(it, abstracts)
-    if what:
-        out += [t("top_what", what=what), ""]
+    a = abstracts.get(it["rin"])
+    if a:
+        text = trim(a["abstract"])
+        when = t("top_what_when") if described_at_proposal(it, text) else ""
+        out += [t("top_what", what=esc(text), when=when), ""]
     why = t("top_why", why=cap_first("; ".join(why_phrases(it, used, with_total=True))))
     out += [why.replace(ARCHIVE_START, ARCHIVE_START + ARCHIVE_START_NOTE, 1), ""]
     review = event_review(it, "arrived") or event_review(it, "cleared")
