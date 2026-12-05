@@ -9,7 +9,7 @@ changed). --week builds an earlier week from the revisions as they stood at the 
 Scheduled runs (--scheduled) do nothing unless the newest revision was committed this week (UTC) and the week has no
 post in posts/oira/ yet; a week with no newly posted meetings sends nothing (OIRA's review queue alone never sends
 one). If reginfo.gov's review XML can't be read, the email goes out without the review sections (reviews.py).
-mode=send is refused for anything but that: an --example, a --week, or a manual run. No AI is used.
+mode=send is refused for anything but that: an --example, a --week, or a manual run. No AI is used: the descriptions are reginfo.gov's own abstracts, trimmed to whole sentences.
 """
 from __future__ import annotations
 
@@ -21,7 +21,7 @@ from pathlib import Path
 
 from topic_mail import posts
 
-from . import data, facts, render, reviews
+from . import abstracts, data, facts, rank, render, reviews
 from .text import AGENCIES, SLUG, TOPIC, t
 
 
@@ -29,16 +29,22 @@ def log(x) -> None:
     print(json.dumps(x, default=str), file=sys.stderr)
 
 
-def build(cs: list[dict], sent: list[dict]) -> dict:
+def build(cs: list[dict], sent: list[dict], abstract_cache: Path | None = None, get=abstracts.fetch_page) -> dict:
     p = data.pick(cs, sent)
     cur, base = data.load(p["head"]["rev"]), data.load(p["base"]["rev"])
     f = facts.compute(cur, base, p["head"]["at"].date())
     rv, rv_log = reviews.load(p["week"]) if f["meetings"] else (None, {"reviews": "not read: no meetings this week"})
     log(rv_log)   # reviews_omitted: the email goes out without the review sections
-    subj = render.subject(f)
-    text = render.body(f, rv) if f["meetings"] else ""
-    return {"pick": p, "facts": f, "reviews": rv, "subject": subj, "body": text,
-            "problems": render.style_problems(f, subj, text) if text else []}
+    ranked = rank.build(f, rv) if f["meetings"] else []
+    feats = rank.featured(ranked)
+    ab, ab_log = abstracts.fetch_all([it["rin"] for it in feats], abstract_cache, get) if feats else ({}, {})
+    log(ab_log)   # a rule with no abstract is shown with its title and reasons only
+    subj = render.subject(f, rv)
+    text = render.body(f, rv, ab) if f["meetings"] else ""
+    return {"pick": p, "facts": f, "reviews": rv, "subject": subj, "body": text, "abstracts": ab,
+            "ranked": [{k: it[k] for k in ("rin", "title", "stage", "es", "major", "week", "score")} for it in ranked],
+            "featured": [it["rin"] for it in feats],
+            "problems": render.style_problems(f, subj, text, rv) if text else []}
 
 
 def main(argv=None) -> int:
@@ -49,6 +55,7 @@ def main(argv=None) -> int:
     ap.add_argument("--out", type=Path, default=Path("out"))
     ap.add_argument("--root", type=Path, default=Path("."), help="repo root holding posts/ and oira_digest/sent.json")
     ap.add_argument("--preview-to", action="append", default=[])
+    ap.add_argument("--abstract-cache", type=Path, help="JSON file of reginfo.gov abstracts already read (local testing)")
     ap.add_argument("--example", action="store_true", help="label the draft as an example (subject and edition)")
     a = ap.parse_args(argv)
     if a.preview_to and a.mode != "draft":
@@ -74,7 +81,7 @@ def main(argv=None) -> int:
             log({"nothing_to_do": f"week {week} already posted"})
             return 0
 
-    e = build(cs, sent)
+    e = build(cs, sent, a.abstract_cache)
     p, f = e["pick"], e["facts"]
     log({"week": p["week"], "head": [p["head"]["rev"][:10], p["head"]["at"], p["head"]["title"]],
          "base": [p["base"]["rev"][:10], p["base"]["at"], p["base"]["title"]], "base_rule": p["base_rule"],
@@ -86,7 +93,9 @@ def main(argv=None) -> int:
         log({"agencies_not_in_agencies_yaml": unnamed})
     a.out.mkdir(parents=True, exist_ok=True)
     stem = f"{p['week']}_oira"
-    (a.out / f"{stem}_facts.json").write_text(json.dumps({**f, "pick": p, "reviews": e["reviews"]}, indent=1, default=str))
+    (a.out / f"{stem}_facts.json").write_text(json.dumps(
+        {**f, "pick": p, "reviews": e["reviews"], "ranked": e["ranked"], "featured": e["featured"],
+         "abstracts": e["abstracts"]}, indent=1, default=str))
     if not f["meetings"]:
         log({"quiet_week": "no newly posted meetings; nothing written or sent"})
         return 0

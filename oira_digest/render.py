@@ -1,22 +1,34 @@
-"""Subject and Markdown body, written entirely by code. House style: a short lead with at most one number, bullets
-that are changes, no counts in the subject or headings, one bottom line linking to the methods page."""
+"""Subject and Markdown body, written entirely by code. House style (the layout of the boards-decisions email): a Top
+item, a short "Worth knowing" with what each rule does and why it stands out, then everything else compact, alike
+items on one line, plain-English labels, a blank line before every list, and a short line explaining the terms used.
+
+Which rules lead is rank.py's (from the data's own fields); the descriptions are reginfo.gov's own abstracts, trimmed
+to whole sentences (abstracts.py). A rule with no abstract shows its title and the reasons without one."""
 from __future__ import annotations
 
 import datetime as dt
 import re
 
-from .facts import MANY, client_in_requestor, norm_org, when
-from .reviews import MAX_SHOWN, REVIEW_PAGE
-from topic_mail import footer
+from topic_mail import checks, footer
 
+from . import rank
+from .abstracts import trim
+
+FINAL_STAGES = {"Final Rule", "Interim Final Rule", "Final Rule No Material Change"}
+from .facts import MANY, client_in_requestor, norm_org, when
 from .text import AGENCIES, HOW, TEXT, TOPIC, YAML, count, t
 
 ARCHIVE_START = YAML["archive_start"]
 ARCHIVE_START_NOTE = YAML["archive_start_note"]
 CONCLUSIONS = YAML["conclusions"]
+STAGES = YAML["stages"]
+TERMS = YAML["terms"]
 FOOTER = footer(HOW, YAML["repo_url"], claude=False)   # code-only topic: no Claude text
-MAX_BULLETS = 6
 MAX_NAMES = 3      # requestors named in the lead; more become "and others"
+MAX_NOTED = 4      # lines under "Also noted"
+SHARED_PREFIX_MIN = 3   # titles sharing leading words, in a group at least this big, say them once
+TAIL_SHOWN = 5          # 2026-12-04, the owner: cap the review lists at the bottom and link to the rest
+TAIL_AGENCIES = 3       # departments named in a review list's summary; the rest are counted
 
 
 def esc(s: str) -> str:
@@ -33,6 +45,10 @@ def short_when(s: str) -> str:
 def short_date(s: str) -> str:
     t = when(s)
     return f"{t:%b} {t.day}" if t else s
+
+
+def day(d: dt.date) -> str:
+    return f"{d:%B} {d.day}"
 
 
 def agency_name(r: dict, short: bool = False) -> str:
@@ -68,22 +84,43 @@ def requestors(r: dict) -> list[str]:
     return [e[0] for e in sorted(seen.values(), key=lambda e: (-e[1], e[2]))]
 
 
-def lead_pick(f: dict) -> tuple[str | None, dict | None]:
-    """What the lead is about: ('many', rule), ('first', rule), ('multi_org', organization), ('quiet', rule) or
-    (None, None) when there are no meetings. lead() and subject() both use it, so the subject is always about the
-    lead."""
-    rules = f["rules"]
-    top = rules[0] if rules else None
-    if top and top["week"] >= MANY:
+# ---------- the lead ----------
+
+def outcome_class(decision: str) -> str:
+    """'withdrawn' (pulled by its agency), 'cleared' (OIRA's review ended with the rule cleared) or 'other'."""
+    if decision == "Withdrawn":
+        return "withdrawn"
+    return "cleared" if decision in ("Consistent with Change", "Consistent without Change") else "other"
+
+
+def event_review(it: dict, event: str) -> dict | None:
+    """The rule's latest review that arrived or cleared in the review window (by received date), or None."""
+    rs = sorted((r for r in it["reviews"] if r["event"] == event), key=lambda r: r["received"] or dt.date.min)
+    return rs[-1] if rs else None
+
+
+LEAD_KEYS = {"arrived": "lead_arrived", "cleared": "lead_cleared", "withdrawn": "lead_withdrawn", "other": "lead_other"}
+DEADLINE_KEYS = {"Statutory": "why_deadline_statutory", "Judicial": "why_deadline_judicial"}
+
+
+def lead_pick(f: dict, rv: dict | None = None, ranked: list[dict] | None = None) -> tuple[str | None, dict | None]:
+    """What the lead is about: (kind, the top-ranked rule), kind being 'many' (at least MANY meetings this week),
+    'cleared' or 'arrived' (OIRA's review of it concluded or began in the window), 'first' (first meetings on record)
+    or 'quiet'; (None, None) when there are no meetings. lead() and subject() both use it, so the subject is always
+    about the lead."""
+    ranked = rank.build(f, rv) if ranked is None else ranked
+    if not f["meetings"] or not ranked:
+        return None, None
+    top = ranked[0]
+    if rank.meeting_led(top):
         return "many", top
-    firsts = [r for r in rules if r["first"]]
-    if firsts:
-        return "first", firsts[0]
-    if f["multi_orgs"]:
-        return "multi_org", f["multi_orgs"][0]
-    if top:
-        return "quiet", top
-    return None, None
+    if event_review(top, "cleared"):
+        return "cleared", top
+    if event_review(top, "arrived"):
+        return "arrived", top
+    if top["first"]:
+        return "first", top
+    return "quiet", top
 
 
 # Most inboxes show 60-70 characters of a subject on a phone (the same cap as federal-ja-documents, 2026-11-29).
@@ -107,8 +144,9 @@ def cut_at_word(s: str, n: int) -> str:
     return " ".join(words).rstrip(",;:—–-")
 
 
-SUBJECT_OPTIONS = {"many": "subject_many", "first": "subject_first", "multi_org": "subject_multi_org",
-                   "quiet": "subject_quiet", "most": "subject_most"}   # lead_pick()'s kind: its text.yaml options
+SUBJECT_OPTIONS = {"many": "subject_many", "first": "subject_first", "quiet": "subject_quiet", "most": "subject_most",
+                   "arrived": "subject_arrived", "cleared": "subject_cleared", "withdrawn": "subject_withdrawn",
+                   "other": "subject_concluded"}   # a lead's kind: its text.yaml options
 
 
 def subject_agency(r: dict) -> str:
@@ -119,8 +157,7 @@ def subject_agency(r: dict) -> str:
 
 def most(f: dict, top: dict) -> bool:
     """Whether the lead's rule has more meetings this week than any other (the lead then says so)."""
-    rules = f["rules"]
-    return len(rules) == 1 or rules[1]["week"] < top["week"]
+    return all(r["week"] < top["week"] for r in f["rules"] if r["rin"] != top["rin"])
 
 
 _BOILERPLATE = re.compile(
@@ -141,20 +178,24 @@ def core_title(title: str) -> str:
     return re.sub(r"\s+(?:rule|rules)$", "", core, flags=re.I).strip() or t
 
 
-def subject(f: dict) -> str:
+def lead_kind(f: dict, kind: str, top: dict) -> str:
+    """The key into SUBJECT_OPTIONS: a cleared review is told apart by how it ended."""
+    if kind == "many" and most(f, top):
+        return "most"
+    if kind == "cleared":
+        return outcome_class(event_review(top, "cleared")["decision"])
+    return kind
+
+
+def subject(f: dict, rv: dict | None = None) -> str:
     """'<topic>: <the lead, short>'. No date. The first option for the lead's kind that fits SUBJECT_MAX_CHARS;
     otherwise the last, cut at a word. A 'many' lead whose rule has the most meetings uses the 'most' options. No
     meetings: the topic name alone."""
-    kind, x = lead_pick(f)
+    kind, x = lead_pick(f, rv)
     if kind is None:
         return TOPIC
-    if kind == "many" and most(f, x):
-        kind = "most"
-    if kind == "multi_org":
-        kw = dict(org=x["name"])
-    else:
-        kw = dict(title=x["title"], agency=subject_agency(x), core=core_title(x["title"]))
-    opts = [o.format(**kw) for o in TEXT[SUBJECT_OPTIONS[kind]]]
+    kw = dict(title=x["title"], agency=subject_agency(x), core=core_title(x["title"]))
+    opts = [o.format(**kw) for o in TEXT[SUBJECT_OPTIONS[lead_kind(f, kind, x)]]]
     for o in opts:
         s = t("subject", topic=TOPIC, top=o)
         if len(s) <= SUBJECT_MAX_CHARS:
@@ -162,67 +203,145 @@ def subject(f: dict) -> str:
     return cut_at_word(t("subject", topic=TOPIC, top=opts[-1]), SUBJECT_MAX_CHARS)
 
 
-def lead(f: dict) -> tuple[str, str | None]:
+def lead(f: dict, rv: dict | None = None, ranked: list[dict] | None = None) -> tuple[str, str | None]:
     """(lead sentence, rin it is about or None). At most one number outside rule titles and organization names."""
-    rules = f["rules"]
-    kind, top = lead_pick(f)
+    kind, top = lead_pick(f, rv, ranked)
     if kind == "many":
-        alone = most(f, top)
         s = t("lead_many", n=top["week"], agency=agency_name(top), title=esc(top["title"]),
-              alone=t("lead_many_alone") if alone else "", first=t("lead_many_first") if top["first"] else "")
+              alone=t("lead_many_alone") if most(f, top) else "", first=t("lead_many_first") if top["first"] else "")
         who = requestors(top)
         if who:
             s += t("lead_many_by", who=name_list([esc(w) for w in who]))
         return s, top["rin"]
+    kw = dict(title=esc(top["title"]), agency=agency_name(top, short=True)) if top else {}
+    if kind in ("cleared", "arrived"):
+        key = outcome_class(event_review(top, "cleared")["decision"]) if kind == "cleared" else "arrived"
+        return t(LEAD_KEYS[key], **kw), top["rin"]
     if kind == "first":
-        r = top
-        who = requestors(r)
+        who = requestors(top)
         by = t("lead_first_by", who=name_list([esc(w) for w in who])) if who else ""
-        return t("lead_first", title=esc(r["title"]), agency=agency_name(r, short=True), by=by), r["rin"]
-    if kind == "multi_org":
-        o = top
-        titles = list(o["rules"].values())
-        return t("lead_multi_org", name=esc(o["name"]), a=esc(titles[0]), b=esc(titles[1])), None
+        return t("lead_first", by=by, **kw), top["rin"]
     if kind == "quiet":
-        x = top["meetings"][0]
-        return t("lead_quiet", requestor=esc(x["requestor"]), title=esc(top["title"]),
-                 agency=agency_name(top, short=True)), top["rin"]
+        return t("lead_quiet", requestor=esc(top["meetings"][0]["requestor"]), **kw), top["rin"]
     return "", None
 
 
-def bullets(f: dict, lead_rin: str | None) -> list[str]:
+# ---------- what a rule is and why it stands out ----------
+
+def stage_label(stage: str, used: set) -> str:
+    """OIRA's or the agenda's stage in plain words (text.yaml stages); a stage not listed is shown as written."""
+    label = STAGES.get(stage, stage.lower())
+    used.add(label)
+    return label
+
+
+def conclusion(decision: str) -> str:
+    return CONCLUSIONS.get(decision, decision)
+
+
+def flag_words(it: dict, used: set) -> list[str]:
     out = []
-    for r in f["rules"]:
-        if r["week"] >= 2 and r["rin"] != lead_rin:
-            out.append(t("bullet_rule_week", title=esc(r["title"]), agency=agency_name(r, short=True),
-                         meetings=count("meetings", r["week"]),
-                         total=r["total"], start=ARCHIVE_START))
-    out = out[:3]
-    if f["rules"] and f["rules"][0]["rin"] == lead_rin and f["rules"][0]["week"] >= MANY:
-        r = f["rules"][0]
-        out.insert(0, t("bullet_lead_total", total=r["total"], start=ARCHIVE_START) if r["total"] > r["week"]
-                   else t("bullet_lead_no_other", start=ARCHIVE_START))
-    if out and ARCHIVE_START in out[0]:   # the first mention says what the date is
-        out[0] = out[0].replace(ARCHIVE_START, ARCHIVE_START + ARCHIVE_START_NOTE, 1)
-    firsts = [r for r in f["rules"] if r["first"] and r["rin"] != lead_rin]
-    if firsts:
-        names = "; ".join(f"{esc(r['title'])} ({agency_name(r, short=True)})" for r in firsts[:4])
-        more = t("bullet_firsts_more", n=len(firsts) - 4) if len(firsts) > 4 else ""
-        out.append(t("bullet_firsts", names=names, more=more))
-    for o in f["multi_orgs"][:3]:
-        titles = "; ".join(esc(t) for t in list(o["rules"].values())[:4])
-        out.append(t("bullet_multi_org", name=esc(o["name"]), n=len(o["rules"]), titles=titles))
-    for x in f["no_shows"][:2]:
-        out.append(t("bullet_no_show", requestor=esc(x["requestor"]), title=esc(x["rule_title"]), date=short_date(x["when"])))
-    for x in sorted(f["late"], key=lambda x: -x["days"])[:2]:
-        out.append(t("bullet_late", date=short_date(x["when"]), title=esc(x["rule_title"]), requestor=esc(x["requestor"]),
-                     days=x["days"]))
-    return out[:MAX_BULLETS]
+    if it["es"]:
+        out.append(t("review_es"))
+        used.add(t("review_es"))
+    if it["major"]:
+        out.append(t("review_major"))
+        used.add(t("review_major"))
+    return out
 
 
-def rule_head(r: dict) -> str:
+def why_phrases(it: dict, used: set, with_total: bool = False) -> list[str]:
+    """The reasons a rule is featured, each a short phrase from its own fields (text.yaml why_*)."""
+    out = flag_words(it, used)
+    arrived, cleared = event_review(it, "arrived"), event_review(it, "cleared")
+    if cleared:
+        what = conclusion(cleared["decision"]) if cleared["decision"] else t("why_ended")
+        used.add(what)
+        days = cleared["days"]
+        out.append(t("why_cleared", date=day(cleared["completed"]), what=esc(what),
+                     under=t("why_under", days=count("days", days)) if days is not None else ""))
+    if arrived and (not cleared or arrived["received"] != cleared["received"]):
+        out.append(t("why_arrived", date=day(arrived["received"])))
+    for r in (cleared, arrived):
+        if r and r["deadline"] in DEADLINE_KEYS:
+            out.append(t(DEADLINE_KEYS[r["deadline"]]))
+            break
+    if it["week"]:
+        who = requestors(it)
+        s = t("why_meetings", n=count("meetings", it["week"]), by=t("why_by", who=name_list([esc(w) for w in who]))
+              if who else "")
+        out.append(s + (t("why_first") if it["first"] else ""))
+        if with_total and it["total"] > it["week"]:
+            out.append(t("why_total", total=it["total"], start=ARCHIVE_START))
+    return out
+
+
+# An agenda abstract written when the rule was proposed, shown for a rule now at a final stage
+PROPOSAL_WORDS = re.compile(r"\bpropos(?:es|ed|ing|al)\b|\brequest(?:s|ing)? comments?\b|\bseeks? comments?\b|"
+                            r"\bnotice of proposed rulemaking\b|\bNPRM\b", re.I)
+
+
+def described_at_proposal(it: dict, text: str) -> bool:
+    return it["stage"] in FINAL_STAGES and bool(PROPOSAL_WORDS.search(text))
+
+
+def what_it_does(it: dict, abstracts: dict) -> str:
+    a = abstracts.get(it["rin"])
+    if not a:
+        return ""
+    text = trim(a["abstract"])
+    return t("written_at_proposal", what=esc(text)) if described_at_proposal(it, text) else esc(text)
+
+
+def featured_line(it: dict, abstracts: dict, used: set) -> str:
+    what = what_it_does(it, abstracts)
+    review = event_review(it, "arrived") or event_review(it, "cleared")
+    why = why_phrases(it, used)
+    return t("worth_line", title=esc(it["title"]), url=rule_link(it, abstracts), agency=agency_name(it, short=True),
+             stage=stage_label(it["stage"], used), what=(" " + what) if what else "",
+             why=t("why_label", why=cap_first("; ".join(why))) if why else "",
+             review=t("review_page", rin=it["rin"], url=review_url(it)) if review else "")
+
+
+def rule_link(it: dict, abstracts: dict) -> str:
+    """Where a featured rule's title goes: the Unified Agenda page its description came from; else OIRA's review of
+    it when it has one; else reginfo.gov's list of agendas carrying the RIN."""
+    a = abstracts.get(it["rin"])
+    return a["url"] if a else (review_url(it) if it["reviews"] else it["url"])
+
+
+from .reviews import REVIEW_PAGE  # noqa: E402
+
+
+def review_url(it: dict) -> str:
+    from .reviews import SEARCH_URL
+    return SEARCH_URL.format(rin=it["rin"])
+
+
+def cap_first(s: str) -> str:
+    return s[:1].upper() + s[1:]
+
+
+def top_block(it: dict, abstracts: dict, used: set) -> list[str]:
+    """What the top rule does (its abstract), why it stands out, and the links to its pages."""
+    out = []
+    a = abstracts.get(it["rin"])
+    if a:
+        text = trim(a["abstract"])
+        when = t("top_what_when") if described_at_proposal(it, text) else ""
+        out += [t("top_what", what=esc(text), when=when), ""]
+    why = t("top_why", why=cap_first("; ".join(why_phrases(it, used, with_total=True))))
+    out += [why.replace(ARCHIVE_START, ARCHIVE_START + ARCHIVE_START_NOTE, 1), ""]
+    review = event_review(it, "arrived") or event_review(it, "cleared")
+    return out + [t("top_links", url=rule_link(it, abstracts), rin=it["rin"],
+                    review=t("top_links_review", url=review_url(it)) if review else ""), ""]
+
+
+# ---------- meetings ----------
+
+def rule_head(r: dict, used: set) -> str:
     return t("rule_head", title=esc(r["title"]), url=r["url"], agency=agency_name(r, short=True), rin=r["rin"],
-             stage=r["stage"])
+             stage=stage_label(r["stage"], used))
 
 
 def requested(x: dict) -> str:
@@ -254,8 +373,8 @@ def held_line(x: dict) -> str:
     return "- " + " · ".join(parts)
 
 
-def scheduled_line(x: dict) -> str:
-    return f"- [{short_when(x['when'])}]({x['url']}) · {requested(x)}"
+def scheduled_entry(x: dict) -> str:
+    return f"[{short_when(x['when'])}]({x['url']}), {requested(x)}"
 
 
 def past_date(x: dict, f: dict) -> bool:
@@ -264,81 +383,186 @@ def past_date(x: dict, f: dict) -> bool:
     return bool(w) and w.date() < dt.date.fromisoformat(f["head_date"])
 
 
-def section(f: dict, status: str) -> list[str]:
-    """status: 'Held', 'Scheduled' (dated on or after the data's date) or 'Past' (scheduled, dated before it)."""
-    out = []
-    for r in f["rules"]:
-        ms = [x for x in r["meetings"] if (x["status"] == "Scheduled") == (status != "Held")
-              and (status == "Held" or past_date(x, f) == (status == "Past"))]
-        if not ms:
+def meetings_section(f: dict, ranked: list[dict], used: set) -> list[str]:
+    """Every meeting, under its rule, most significant rule first. Held meetings (attendees or handouts posted) one
+    line each; a rule's scheduled meetings on one line, and the ones whose date had passed on another."""
+    out = [t("meetings_heading"), "", t("meetings_intro")]
+    for it in ranked:
+        if not it["meetings"]:
             continue
-        out += ["", rule_head(r), ""]
-        out += [held_line(x) if status == "Held" else scheduled_line(x) for x in ms]
-    return out
+        held = [x for x in it["meetings"] if x["status"] != "Scheduled"]
+        up = [x for x in it["meetings"] if x["status"] == "Scheduled" and not past_date(x, f)]
+        past = [x for x in it["meetings"] if x["status"] == "Scheduled" and past_date(x, f)]
+        lines = [held_line(x) for x in held]
+        if up:
+            lines.append("- " + t("scheduled_line", list="; ".join(scheduled_entry(x) for x in up)))
+        if past:
+            lines.append("- " + t("past_line", date=day(dt.date.fromisoformat(f["head_date"])),
+                                  list="; ".join(scheduled_entry(x) for x in past)))
+        out += ["", rule_head(it, used), ""] + lines
+    return out + [""]
 
 
-def day(d: dt.date) -> str:
-    return f"{d:%B} {d.day}"
+# ---------- the review queue, compact ----------
+
+def shared_prefix(titles: list[str]) -> str:
+    """The leading whole words every title shares ('' unless at least two words and a shorter tail remain for each)."""
+    words = [x.split() for x in titles]
+    n = 0
+    while all(len(w) > n + 1 for w in words) and len({w[n] for w in words}) == 1:
+        n += 1
+    return " ".join(words[0][:n]) if n >= 2 else ""
 
 
-def review_line(r: dict, cleared: bool) -> str:
-    """[RIN](search link) title · agency · stage · flags · (cleared) OIRA's conclusion in plain words."""
-    parts = [t("review_link", rin=r["rin"], url=r["url"], title=esc(r["title"])), agency_name(r, short=True),
-             esc(r["stage"])]
-    if r["es"]:
-        parts.append(t("review_es"))
-    if r["major"]:
-        parts.append(t("review_major"))
-    if cleared and r["decision"]:
-        parts.append(esc(CONCLUSIONS.get(r["decision"], r["decision"])))
-    return "- " + " · ".join(parts)
+def entry(r: dict, prefix: str = "") -> str:
+    title = r["title"][len(prefix):].lstrip() if prefix else r["title"]
+    return t("review_entry", rin=r["rin"], url=r["url"], title=esc(title.rstrip(".")))
 
 
-def review_section(rv: dict, which: str, heading: str, intro: str) -> list[str]:
-    """Every flagged review, then others up to MAX_SHOWN lines in all (rv's order). When that cuts the list, a note
-    says how many of how many are listed, from the same lists the lines come from."""
+def review_group_line(rs: list[dict], cleared: bool, used: set) -> str:
+    """One line for reviews alike in agency and flags (and, for a cleared review, stage): the label once, then each
+    rule as 'RIN title', sharing leading title words said once when three or more are alike."""
+    r0 = rs[0]
+    parts = [agency_name(r0, short=True)]
+    if cleared:
+        parts.append(stage_label(base_stage(r0["stage"]), used))
+    parts += flag_words(r0 | {"es": bool(r0["es"]), "major": r0["major"]}, used)
+    prefix = shared_prefix([r["title"] for r in rs]) if len(rs) >= SHARED_PREFIX_MIN else ""
+    body = "; ".join(entry(r, prefix) for r in rs)
+    if prefix:
+        body = t("review_shared", prefix=esc(prefix), entries=body)
+    return "- " + " · ".join(parts) + t("review_colon") + body
+
+
+base_stage = rank.base_stage
+
+
+def department(r: dict) -> str:
+    """The top-level agency a review is counted under in a summary: the parent department when there is one."""
+    a = AGENCIES.get(r.get("agency_code", ""))
+    if not a:
+        return r["agency"]
+    return a.get("parent") or a["name"]
+
+
+def join_all(items: list[str]) -> str:
+    """'a, b and c' with every item named (name_list stops at MAX_NAMES; a count must not)."""
+    return items[0] if len(items) == 1 else ", ".join(items[:-1]) + " and " + items[-1]
+
+
+def tail_summary(rest: list[dict], which: str, used: set) -> str:
+    """One sentence on the reviews not described above: how many by department (the biggest few, then the rest
+    counted), and by stage (arrived) or how the review ended (cleared). Counts only; every number is from the list."""
+    from collections import Counter
+    by_dept = Counter(department(r) for r in rest).most_common()
+    named = by_dept[:TAIL_AGENCIES] if len(by_dept) > TAIL_AGENCIES + 1 else by_dept
+    others = by_dept[len(named):]
+    parts = [t("count_item", n=n, what=esc(d)) for d, n in named]
+    if others:
+        parts.append(t("count_others", n=sum(n for _, n in others), k=len(others)))
+    if which == "cleared":
+        kinds = Counter(conclusion(r["decision"]) if r["decision"] else t("why_ended") for r in rest).most_common()
+    else:
+        kinds = Counter(stage_label(base_stage(r["stage"]), used) for r in rest).most_common()
+    for k, _ in kinds:
+        used.add(k)
+    if which != "cleared":      # "7 proposed rules", "2 notices", "1 final rule"
+        kinds = [(re.sub(r"\b(rule|notice)\b", r"\1s", k, count=1) if n > 1 else k, n) for k, n in kinds]
+    return t("tail_summary_cleared" if which == "cleared" else "tail_summary_arrived", n=len(rest), depts=join_all(parts),
+             kinds=join_all([t("count_item", n=n, what=k) for k, n in kinds]))
+
+
+def review_section(rv: dict, which: str, heading: str, intro: str, skip: set, used: set) -> list[str]:
+    """The reviews not already described above (skip: their RINs): a one-sentence count by department and by stage
+    or outcome, then the first TAIL_SHOWN in rv's order (flagged first, then by stage), one line each, then a link
+    to OIRA's full list for the rest."""
     rs = rv[which]
     out = [t(heading), "", t(intro, start=day(rv["start"]), end=day(rv["end"])), ""]
     if not rs:
         return out + [t("reviews_none"), ""]
-    shown = [r for r in rs if r["flag"]]
-    shown += [r for r in rs if not r["flag"]][:max(0, MAX_SHOWN - len(shown))]
-    out += [review_line(r, which == "cleared") for r in shown]
-    if len(rs) > len(shown):
-        out += ["", t("reviews_more", shown=len(shown), total=len(rs), n=len(rs) - len(shown), url=REVIEW_PAGE)]
-    return out + [""]
+    rest = [r for r in rs if r["rin"] not in skip]
+    if not rest:
+        return out + [t("reviews_all_above"), ""]
+    out += [tail_summary(rest, which, used), ""]
+    groups: dict[tuple, list[dict]] = {}
+    for r in rest:      # alike reviews share a line: same agency, stage, flags (and, cleared, the same outcome)
+        key = (r["agency_code"] or r["agency"], base_stage(r["stage"]), bool(r["es"]), r["major"])
+        groups.setdefault(key + ((r["decision"],) if which == "cleared" else ()), []).append(r)
+    shown = 0
+    for g in groups.values():
+        if shown >= TAIL_SHOWN:
+            break
+        how = g[0]["decision"] if which == "cleared" else ""
+        out.append(review_group_line(g, which == "cleared", used)
+                   + (t("tail_outcome", how=conclusion(how)) if how else ""))
+        shown += len(g)
+    out.append("")
+    if len(rest) > shown:
+        out += [t("tail_more", n=len(rest) - shown, url=REVIEW_PAGE), ""]
+    return out
 
 
-def body(f: dict, rv: dict | None = None) -> str:
-    """rv: reviews.compute()'s result, or None when OIRA's review files couldn't be read (no review sections)."""
-    text, rin = lead(f)
-    out = [text, ""]
-    bl = bullets(f, rin)
-    if bl:
-        out += [f"- {b}" for b in bl] + [""]
-    if f["held"]:
-        out += [t("held_heading"), "", t("held_intro")] + section(f, "Held") + [""]
-    upcoming = section(f, "Scheduled")
-    if upcoming:
-        out += [t("scheduled_heading"), "", t("scheduled_intro")] + upcoming + [""]
-    past = section(f, "Past")
-    if past:
-        out += [t("past_heading"), "", t("past_intro", date=day(dt.date.fromisoformat(f["head_date"])))] + past + [""]
+# ---------- also noted ----------
+
+def noted(f: dict) -> list[str]:
+    out = []
+    for o in f["multi_orgs"][:MAX_NOTED]:
+        titles = "; ".join(esc(x) for x in list(o["rules"].values())[:4])
+        out.append(t("bullet_multi_org", name=esc(o["name"]), n=len(o["rules"]), titles=titles))
+    for x in f["no_shows"][:2]:
+        out.append(t("bullet_no_show", requestor=esc(x["requestor"]), title=esc(x["rule_title"]), date=short_date(x["when"])))
+    for x in sorted(f["late"], key=lambda x: -x["days"])[:2]:
+        out.append(t("bullet_late", date=short_date(x["when"]), title=esc(x["rule_title"]), requestor=esc(x["requestor"]),
+                     days=x["days"]))
+    return out[:MAX_NOTED]
+
+
+def terms_line(used: set) -> str:
+    """The terms this email used, in plain words, in one paragraph (text.yaml terms, in its order)."""
+    return t("terms_intro") + " " + t("terms_sep").join(t("term", term=k, means=v) for k, v in TERMS.items()
+                                                       if k == "OIRA" or k in used) + t("terms_end")
+
+
+def body(f: dict, rv: dict | None = None, abstracts: dict | None = None) -> str:
+    """rv: reviews.compute()'s result, or None when OIRA's review files couldn't be read (no review sections).
+    abstracts: {rin: abstracts.lookup() result} for the featured rules that have one."""
+    abstracts = abstracts or {}
+    used: set = set()
+    ranked = rank.build(f, rv)
+    feats = rank.featured(ranked)
+    text, rin = lead(f, rv, ranked)
+    top = next(it for it in ranked if it["rin"] == rin)
+    out = [t("top_item"), "", text, ""] + top_block(top, abstracts, used)
+    worth = [it for it in feats if it["rin"] != rin]
+    if worth:
+        out += [t("worth_heading"), "", t("worth_intro")] + [""] + [featured_line(it, abstracts, used) for it in worth] + [""]
+    nb = noted(f)
+    if nb:
+        out += [t("noted_heading"), ""] + [f"- {b}" for b in nb] + [""]
+    out += meetings_section(f, ranked, used)
     if rv:
-        out += review_section(rv, "arrived", "arrived_heading", "arrived_intro")
-        out += review_section(rv, "cleared", "cleared_heading", "cleared_intro")
-    out += [FOOTER]
+        shown = {it["rin"] for it in feats}
+        out += review_section(rv, "arrived", "arrived_heading", "arrived_intro", shown, used)
+        out += review_section(rv, "cleared", "cleared_heading", "cleared_intro", shown, used)
+    out += [terms_line(used), "", FOOTER]
     return "\n".join(out).strip() + "\n"
 
 
-def style_problems(f: dict, subj: str, text: str) -> list[str]:
+def lead_line(text: str) -> str:
+    """The lead sentence: the first line that is not blank and not a heading."""
+    return next((x for x in text.split("\n") if x.strip() and not x.startswith("#")), "")
+
+
+def style_problems(f: dict, subj: str, text: str, rv: dict | None = None) -> list[str]:
     """House-style checks the email must pass before it is saved or sent."""
     probs = []
-    first = text.split("\n", 1)[0]
+    first = lead_line(text)
     probs += subject_problems(subj, first)
     stripped = first
     for r in f["rules"]:
         stripped = stripped.replace(esc(r["title"]), "").replace(agency_name(r), "").replace(r["agency"], "")
+    for r in rank.build(f, rv):   # a review-led lead names a rule that has no meeting
+        stripped = stripped.replace(esc(r["title"]), "").replace(agency_name(r), "").replace(agency_name(r, short=True), "")
     for o in f["multi_orgs"]:
         stripped = stripped.replace(esc(o["name"]), "")
     for x in f["meetings"]:
@@ -350,6 +574,7 @@ def style_problems(f: dict, subj: str, text: str) -> list[str]:
             probs.append(f"heading has a number: {h!r}")
     if HOW not in text:
         probs.append("no methods link")
+    probs += checks.list_problems(text)
     return probs
 
 

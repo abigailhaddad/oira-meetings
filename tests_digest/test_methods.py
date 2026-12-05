@@ -9,7 +9,8 @@ from topic_mail import checks
 ROOT = Path(__file__).resolve().parents[1]
 PAGE = ROOT / "methods" / "oira.md"
 METHODS_RULES = [ROOT / f for f in ("oira_digest/facts.py", "oira_digest/render.py", "oira_digest/data.py",
-                                    "oira_digest/run.py", "oira_digest/reviews.py")]
+                                    "oira_digest/run.py", "oira_digest/reviews.py", "oira_digest/rank.py",
+                                    "oira_digest/abstracts.py")]
 METHODS_ALLOWED_NUMBERS = {"12866"}   # Executive Order 12866, the name of the meetings, not a setting
 
 
