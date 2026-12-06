@@ -23,6 +23,23 @@ def commits() -> list[dict]:
             for c in HfApi().list_repo_commits(REPO, repo_type="dataset")]
 
 
+REFRESH_RUNS = "https://api.github.com/repos/abigailhaddad/oira-meetings/actions/workflows/refresh.yml/runs"
+
+
+def last_refresh(token: str | None = None) -> dt.datetime | None:
+    """When the newest successful refresh.yml run started (aware UTC), or None if there is none. The
+    refresh uploads to Hugging Face only when something changed, so a head revision from an earlier week can't tell
+    "nothing changed" from "the refresh failed"; a successful run this week can. Raises on a network or HTTP error."""
+    import urllib.request
+    h = {"Accept": "application/vnd.github+json", "User-Agent": "oira-digest"}
+    if token:
+        h["Authorization"] = f"Bearer {token}"
+    req = urllib.request.Request(REFRESH_RUNS + "?status=success&per_page=1", headers=h)
+    with urllib.request.urlopen(req, timeout=30) as r:
+        runs = json.loads(r.read())["workflow_runs"]
+    return dt.datetime.fromisoformat(runs[0]["created_at"].replace("Z", "+00:00")) if runs else None
+
+
 def monday(d: dt.date) -> dt.date:
     return d - dt.timedelta(days=d.weekday())
 

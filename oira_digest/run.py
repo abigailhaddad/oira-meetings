@@ -6,9 +6,11 @@
 The week is the Monday of the newest Hugging Face revision (the weekly refresh commits one only when something
 changed). --week builds an earlier week from the revisions as they stood at the end of that week.
 
-Scheduled runs (--scheduled) do nothing unless the newest revision was committed this week (UTC) and the week has no
+Scheduled runs (--scheduled) do nothing (and fail if no refresh succeeded this week) unless the newest revision was committed this week (UTC) and the week has no
 post in posts/oira/ yet; a week with no newly posted meetings sends nothing (OIRA's review queue alone never sends
-one). If reginfo.gov's review XML can't be read, the email goes out without the review sections (reviews.py).
+one). If reginfo.gov's review XML or its economically-significant search can't be read, a send is held (the draft
+is saved, the run exits 3 and the notify job opens an issue): the email never goes out without those sections
+(reviews.py). A draft or dry run still builds without them, and says so in the log.
 mode=send is refused for anything but that: an --example, a --week, or a manual run. No AI is used: the descriptions are reginfo.gov's own abstracts, trimmed to whole sentences.
 """
 from __future__ import annotations
@@ -16,10 +18,11 @@ from __future__ import annotations
 import argparse
 import datetime as dt
 import json
+import os
 import sys
 from pathlib import Path
 
-from topic_mail import posts
+from topic_mail import HELD_EXIT, HeldSend, LLMCheck, posts, quiet_exit
 
 from . import abstracts, data, facts, rank, render, reviews
 from .text import AGENCIES, SLUG, TOPIC, t
@@ -29,12 +32,32 @@ def log(x) -> None:
     print(json.dumps(x, default=str), file=sys.stderr)
 
 
-def build(cs: list[dict], sent: list[dict], abstract_cache: Path | None = None, get=abstracts.fetch_page) -> dict:
+def refresh_problems(this: dt.date, last_refresh=None) -> list[str]:
+    """Why the meetings data can't be called current this week: no successful refresh run since Monday (UTC) of
+    `this` week, or the run history can't be read."""
+    since = dt.datetime.combine(this, dt.time(0), dt.timezone.utc)
+    try:
+        last = (last_refresh or data.last_refresh)(os.environ.get("GITHUB_TOKEN") or os.environ.get("GH_TOKEN"))
+    except Exception as exc:
+        return [f"can't tell whether this week's refresh ran (run history unreadable): {type(exc).__name__}: {exc}"]
+    if last is None or last < since:
+        return [f"no successful refresh run since {since:%Y-%m-%d} (newest: {last}); the dataset may be stale"]
+    return []
+
+
+def build(cs: list[dict], sent: list[dict], abstract_cache: Path | None = None, get=abstracts.fetch_page,
+          llm: LLMCheck | None = None) -> dict:
+    llm = llm or LLMCheck(env=None)   # no model here: it only records sources that couldn't be read
     p = data.pick(cs, sent)
     cur, base = data.load(p["head"]["rev"]), data.load(p["base"]["rev"])
     f = facts.compute(cur, base, p["head"]["at"].date())
-    rv, rv_log = reviews.load(p["week"]) if f["meetings"] else (None, {"reviews": "not read: no meetings this week"})
-    log(rv_log)   # reviews_omitted: the email goes out without the review sections
+    rv, rv_log = reviews.load(p["week"])   # also in a quiet week: it shows whether the sources can be read
+    log(rv_log)
+    # Each of these would send an email without sections its readers expect, with the reason only in this log.
+    if rv_log.get("reviews_omitted"):
+        llm.source_down("reginfo.gov review XML", rv_log["reviews_omitted"])
+    if rv_log.get("es_omitted"):
+        llm.source_down("reginfo.gov ES search", rv_log["es_omitted"])
     ranked = rank.build(f, rv) if f["meetings"] else []
     feats = rank.featured(ranked)
     ab, ab_log = abstracts.fetch_all([it["rin"] for it in feats], abstract_cache, get) if feats else ({}, {})
@@ -75,13 +98,18 @@ def main(argv=None) -> int:
     if a.scheduled:
         this = data.monday(dt.datetime.now(dt.timezone.utc).date())
         if week != this:
-            log({"nothing_to_do": f"newest revision {cs[0]['rev'][:10]} is from {cs[0]['at']:%Y-%m-%d}, before this week ({this})"})
-            return 0
+            # The refresh uploads only when something changed, so an old head is normal in a quiet week. It is
+            # also what a refresh that failed before its upload looks like: only a successful run this week tells them apart.
+            problems = refresh_problems(this)
+            log({"nothing_to_do": f"newest revision {cs[0]['rev'][:10]} is from {cs[0]['at']:%Y-%m-%d}, before this week ({this})",
+                 "problems": problems})
+            return quiet_exit(problems, TOPIC)
         if posts.post_path(a.root, SLUG, week.isoformat()).exists():
             log({"nothing_to_do": f"week {week} already posted"})
             return 0
 
-    e = build(cs, sent, a.abstract_cache)
+    llm = LLMCheck(env=None)
+    e = build(cs, sent, a.abstract_cache, llm=llm)
     p, f = e["pick"], e["facts"]
     log({"week": p["week"], "head": [p["head"]["rev"][:10], p["head"]["at"], p["head"]["title"]],
          "base": [p["base"]["rev"][:10], p["base"]["at"], p["base"]["title"]], "base_rule": p["base_rule"],
@@ -98,7 +126,7 @@ def main(argv=None) -> int:
          "abstracts": e["abstracts"]}, indent=1, default=str))
     if not f["meetings"]:
         log({"quiet_week": "no newly posted meetings; nothing written or sent"})
-        return 0
+        return quiet_exit(llm.problems, TOPIC)
     (a.out / f"{stem}.md").write_text(e["subject"] + "\n\n" + e["body"])
     if e["problems"]:
         log({"style_problems": e["problems"]})
@@ -109,10 +137,15 @@ def main(argv=None) -> int:
     from topic_mail import send
     subj = (t("example_prefix") if a.example else "") + e["subject"]
     edition = p["week"].isoformat() + ("-example" if a.example else "")
-    r = send(TOPIC, subj[:250], e["body"], edition=edition, mode=a.mode, preview_to=a.preview_to or None)
+    try:
+        r = send(TOPIC, subj[:250], e["body"], edition=edition, mode=a.mode, preview_to=a.preview_to or None, llm=llm)
+    except HeldSend as held:   # the draft is saved; the failed run is the alert
+        log({"HELD": held.problems})
+        return HELD_EXIT
     log({"topic": TOPIC, "edition": edition, **{x: r.get(x) for x in ("action", "id", "status")}})
     if a.mode == "send" and posts.was_sent(r):
-        log({"post": str(posts.write_post(a.root, TOPIC, SLUG, p["week"].isoformat(), e["subject"], e["body"]))})
+        s_subject, s_body, s_at = posts.sent_copy(r, e["subject"], e["body"])   # what Buttondown has, on a rerun
+        log({"post": str(posts.write_post(a.root, TOPIC, SLUG, p["week"].isoformat(), s_subject, s_body, sent_at=s_at))})
         data.record_sent(a.root, p["week"].isoformat(), p["head"]["rev"], p["base"]["rev"])
     return 0
 
