@@ -41,6 +41,7 @@ on:
 
 permissions:
   contents: write   # commits posts/oira/ and oira_digest/sent.json after a real send
+  actions: read     # run.py reads whether this week's refresh succeeded (the Thursday fallback's staleness check)
 
 concurrency:
   group: oira-digest
@@ -54,6 +55,7 @@ jobs:
     env:
       BUTTONDOWN_API_KEY: ${{ secrets.BUTTONDOWN_API_KEY }}
       PREVIEW_TO: ${{ secrets.PREVIEW_TO }}
+      GITHUB_TOKEN: ${{ github.token }}
       PYTHONUNBUFFERED: "1"
     steps:
       - uses: actions/checkout@v4

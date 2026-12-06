@@ -6,7 +6,7 @@
 The week is the Monday of the newest Hugging Face revision (the weekly refresh commits one only when something
 changed). --week builds an earlier week from the revisions as they stood at the end of that week.
 
-Scheduled runs (--scheduled) do nothing unless the newest revision was committed this week (UTC) and the week has no
+Scheduled runs (--scheduled) do nothing (and fail if no refresh succeeded this week) unless the newest revision was committed this week (UTC) and the week has no
 post in posts/oira/ yet; a week with no newly posted meetings sends nothing (OIRA's review queue alone never sends
 one). If reginfo.gov's review XML or its economically-significant search can't be read, a send is held (the draft
 is saved, the run exits 3 and the notify job opens an issue): the email never goes out without those sections
@@ -18,6 +18,7 @@ from __future__ import annotations
 import argparse
 import datetime as dt
 import json
+import os
 import sys
 from pathlib import Path
 
@@ -31,13 +32,26 @@ def log(x) -> None:
     print(json.dumps(x, default=str), file=sys.stderr)
 
 
+def refresh_problems(this: dt.date, last_refresh=None) -> list[str]:
+    """Why the meetings data can't be called current this week: no successful refresh run since Monday (UTC) of
+    `this` week, or the run history can't be read."""
+    since = dt.datetime.combine(this, dt.time(0), dt.timezone.utc)
+    try:
+        last = (last_refresh or data.last_refresh)(os.environ.get("GITHUB_TOKEN") or os.environ.get("GH_TOKEN"))
+    except Exception as exc:
+        return [f"can't tell whether this week's refresh ran (run history unreadable): {type(exc).__name__}: {exc}"]
+    if last is None or last < since:
+        return [f"no successful refresh run since {since:%Y-%m-%d} (newest: {last}); the dataset may be stale"]
+    return []
+
+
 def build(cs: list[dict], sent: list[dict], abstract_cache: Path | None = None, get=abstracts.fetch_page,
           llm: LLMCheck | None = None) -> dict:
     llm = llm or LLMCheck(env=None)   # no model here: it only records sources that couldn't be read
     p = data.pick(cs, sent)
     cur, base = data.load(p["head"]["rev"]), data.load(p["base"]["rev"])
     f = facts.compute(cur, base, p["head"]["at"].date())
-    rv, rv_log = reviews.load(p["week"]) if f["meetings"] else (None, {"reviews": "not read: no meetings this week"})
+    rv, rv_log = reviews.load(p["week"])   # also in a quiet week: it shows whether the sources can be read
     log(rv_log)
     # Each of these would send an email without sections its readers expect, with the reason only in this log.
     if rv_log.get("reviews_omitted"):
@@ -84,8 +98,12 @@ def main(argv=None) -> int:
     if a.scheduled:
         this = data.monday(dt.datetime.now(dt.timezone.utc).date())
         if week != this:
-            log({"nothing_to_do": f"newest revision {cs[0]['rev'][:10]} is from {cs[0]['at']:%Y-%m-%d}, before this week ({this})"})
-            return 0
+            # The refresh uploads only when something changed, so an old head is normal in a quiet week. It is
+            # also what a refresh that failed before its upload looks like: only a successful run this week tells them apart.
+            problems = refresh_problems(this)
+            log({"nothing_to_do": f"newest revision {cs[0]['rev'][:10]} is from {cs[0]['at']:%Y-%m-%d}, before this week ({this})",
+                 "problems": problems})
+            return quiet_exit(problems, TOPIC)
         if posts.post_path(a.root, SLUG, week.isoformat()).exists():
             log({"nothing_to_do": f"week {week} already posted"})
             return 0

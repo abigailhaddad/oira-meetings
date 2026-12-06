@@ -69,3 +69,48 @@ def test_a_failed_source_does_not_stop_a_draft_or_dry_run(monkeypatch, tmp_path)
 def test_quiet_week_is_green_with_working_sources(monkeypatch, tmp_path):
     sent, args = _wire(monkeypatch, tmp_path, {}, meetings=False)
     assert run.main(args) == 0 and sent == []
+
+
+@pytest.mark.parametrize("key", ["reviews_omitted", "es_omitted"])
+def test_quiet_week_still_checks_the_review_sources(monkeypatch, tmp_path, capsys, key):
+    sent, args = _wire(monkeypatch, tmp_path, {key: "URLError: down"}, meetings=False)
+    assert run.main(args) == HELD_EXIT and sent == []
+    assert run.main(["--mode", "dry-run", "--out", str(tmp_path / "out"), "--root", str(tmp_path)]) == HELD_EXIT
+
+
+def _old_head(monkeypatch, tmp_path):
+    sent, args = _wire(monkeypatch, tmp_path, {})
+    old = NOW - dt.timedelta(days=9)
+    monkeypatch.setattr(run.data, "commits", lambda: [{"rev": "abcdef123456", "at": old, "title": "t"}])
+    return args
+
+
+def test_thursday_fallback_holds_when_no_refresh_succeeded_this_week(monkeypatch, tmp_path):
+    args = _old_head(monkeypatch, tmp_path)
+    monkeypatch.setattr(run.data, "last_refresh", lambda token=None: NOW - dt.timedelta(days=9))
+    assert run.main(args) == HELD_EXIT
+    monkeypatch.setattr(run.data, "last_refresh", lambda token=None: None)
+    assert run.main(args) == HELD_EXIT
+
+
+def test_thursday_fallback_is_green_when_the_refresh_ran_and_found_nothing(monkeypatch, tmp_path):
+    args = _old_head(monkeypatch, tmp_path)
+    monkeypatch.setattr(run.data, "last_refresh", lambda token=None: NOW)
+    assert run.main(args) == 0
+
+
+def test_thursday_fallback_holds_when_run_history_cant_be_read(monkeypatch, tmp_path, capsys):
+    args = _old_head(monkeypatch, tmp_path)
+
+    def down(token=None):
+        raise OSError("HTTP 502")
+    monkeypatch.setattr(run.data, "last_refresh", down)
+    assert run.main(args) == HELD_EXIT
+    assert "run history unreadable" in capsys.readouterr().err
+
+
+def test_refresh_problems_boundary():
+    monday = run.data.monday(NOW.date())
+    start = dt.datetime.combine(monday, dt.time(0), dt.timezone.utc)
+    assert run.refresh_problems(monday, lambda t: start) == []
+    assert run.refresh_problems(monday, lambda t: start - dt.timedelta(seconds=1))
