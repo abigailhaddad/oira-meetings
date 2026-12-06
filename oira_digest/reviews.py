@@ -33,7 +33,8 @@ Also kept per review: "deadline" (OIRA's LEGAL_DEADLINE: None, Statutory or Judi
 completed, for a concluded review).
 
 If a file can't be fetched or parsed, or OIRA's file is older than the end of the window, load() returns None with
-the reason, and the email goes out without these sections.
+the reason (reviews_omitted); if the search fails, es is None for every review (es_omitted). run.py treats either as
+a source that is down: a send is held, so the email never goes out without these sections.
 """
 from __future__ import annotations
 
@@ -204,7 +205,7 @@ def load(email_week: dt.date, today: dt.date | None = None, get=fetch, search=se
     for name in names:
         try:
             run, rows = parse(get(name))
-        except Exception as exc:   # network, HTTP or XML error: leave the sections out, never block the send
+        except Exception as exc:   # network, HTTP or XML error: no sections; run.py holds a send
             return None, {**info, "reviews_omitted": f"{name}: {type(exc).__name__}: {exc}"}
         rundates[name] = run
         (pending if name == PENDING else concluded).extend(rows)
@@ -214,7 +215,7 @@ def load(email_week: dt.date, today: dt.date | None = None, get=fetch, search=se
     try:
         es = parse_es(search("PR", None, today)) | parse_es(search("CD", start, today))
         info["es_found"] = len(es)
-    except Exception as exc:   # the sections still go out, without the economically significant flag
+    except Exception as exc:   # no economically significant flag; run.py holds a send
         es = None
         info["es_omitted"] = f"{type(exc).__name__}: {exc}"
     out = compute(pending, concluded, start, end, es)
