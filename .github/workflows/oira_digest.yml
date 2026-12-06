@@ -15,6 +15,10 @@
 # Secrets: BUTTONDOWN_API_KEY (draft/send/example), PREVIEW_TO (a secret so the address stays out of this public
 # repo's logs). No AI key: the email is written by code; descriptions are reginfo.gov abstracts.
 name: OIRA meetings email
+# '[scheduled]' marks the run that counts as the scheduled one (the run after the refresh, or the newsletter-cron
+# Worker's Thursday dispatch with scheduled: true): the Worker's watchdog and topic-mail's missed-runs check count only marked runs, so a
+# manual test run doesn't hide a missed scheduled run.
+run-name: ${{ (github.event.workflow_run || inputs.scheduled) && format('{0} [scheduled]', github.workflow) || github.workflow }}
 
 on:
   workflow_run:
