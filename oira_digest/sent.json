@@ -3,5 +3,10 @@
   "week": "2026-11-30",
   "head_rev": "79a310638eb4c883e0cc7c406278a5a76a8944af",
   "base_rev": "e423996d32e464d0209c6533f4784883a7f85a42"
+ },
+ {
+  "week": "2026-12-07",
+  "head_rev": "d7714d3f30261785c81d08de6dc0e49da0c27cc0",
+  "base_rev": "79a310638eb4c883e0cc7c406278a5a76a8944af"
  }
 ]
