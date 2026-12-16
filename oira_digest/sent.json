@@ -8,5 +8,10 @@
   "week": "2026-12-07",
   "head_rev": "d7714d3f30261785c81d08de6dc0e49da0c27cc0",
   "base_rev": "79a310638eb4c883e0cc7c406278a5a76a8944af"
+ },
+ {
+  "week": "2026-12-14",
+  "head_rev": "f005df658f68c17632621311b9bdd46343858240",
+  "base_rev": "d7714d3f30261785c81d08de6dc0e49da0c27cc0"
  }
 ]
