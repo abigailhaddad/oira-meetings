@@ -373,6 +373,42 @@ def held_line(x: dict) -> str:
     return "- " + " · ".join(parts)
 
 
+COMPACT_OVER = 3     # a rule with more held meetings than this gets one line for them (compact_held)
+COMPACT_NAMED = 20   # requestors named on that line before "and N others" (who asked is the news: name them)
+
+
+def requestor_name(x: dict) -> str:
+    """'X (for Y)', or the no-requestor text; requested() without its "requested by"."""
+    req = esc(x["requestor"]) if x["requestor"] else t("no_requestor")
+    if x["requestor"] and x["requestor_client"] and not client_in_requestor(x["requestor_client"], x["requestor"]):
+        req += t("for_client", client=esc(x["requestor_client"]))
+    return req
+
+
+def compact_held(held: list[dict]) -> str:
+    """A rule's held meetings on one line (Dec 14 edition: ten Section 106 meetings with their attendee lists were
+    about half the email). Every meeting is still a link, by its date; who attended and the handouts are on each
+    meeting's page. Requestors in date order, each once, the first COMPACT_NAMED named."""
+    names = list(dict.fromkeys(requestor_name(x) for x in held))
+    shown = names[:COMPACT_NAMED]
+    who = t("compact_requestors", names="; ".join(shown)) + (count("compact_others", len(names) - len(shown))
+                                                               if len(names) > len(shown) else "")
+    dates = ", ".join(f"[{short_day(x['when'])}]({x['url']})" for x in held)
+    parts = [t("compact_held", n=len(held), who=who, dates=dates)]
+    gone = [requestor_name(x) for x in held if x["status"] == "No Show"]
+    if gone:
+        parts.append(t("compact_no_show", names="; ".join(gone)))
+    k = sum(1 for x in held if x["handouts"])
+    if k:
+        parts.append(count("compact_handouts", k))
+    return "- " + " · ".join(parts)
+
+
+def short_day(s: str) -> str:
+    w = when(s)
+    return f"{w:%b} {w.day}" if w else s
+
+
 def scheduled_entry(x: dict) -> str:
     return f"[{short_when(x['when'])}]({x['url']}), {requested(x)}"
 
@@ -385,7 +421,7 @@ def past_date(x: dict, f: dict) -> bool:
 
 def meetings_section(f: dict, ranked: list[dict], used: set) -> list[str]:
     """Every meeting, under its rule, most significant rule first. Held meetings (attendees or handouts posted) one
-    line each; a rule's scheduled meetings on one line, and the ones whose date had passed on another."""
+    line each, or one line for all of them when a rule has more than COMPACT_OVER (compact_held); a rule's scheduled meetings on one line, and the ones whose date had passed on another."""
     out = [t("meetings_heading"), "", t("meetings_intro")]
     for it in ranked:
         if not it["meetings"]:
@@ -393,7 +429,7 @@ def meetings_section(f: dict, ranked: list[dict], used: set) -> list[str]:
         held = [x for x in it["meetings"] if x["status"] != "Scheduled"]
         up = [x for x in it["meetings"] if x["status"] == "Scheduled" and not past_date(x, f)]
         past = [x for x in it["meetings"] if x["status"] == "Scheduled" and past_date(x, f)]
-        lines = [held_line(x) for x in held]
+        lines = [compact_held(held)] if len(held) > COMPACT_OVER else [held_line(x) for x in held]
         if up:
             lines.append("- " + t("scheduled_line", list="; ".join(scheduled_entry(x) for x in up)))
         if past:
