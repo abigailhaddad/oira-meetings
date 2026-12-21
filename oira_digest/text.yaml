@@ -173,6 +173,12 @@ text:
   federal: "federal: {orgs}"
   no_attendees: no attendees listed
   handouts: "handouts: {links}"
+  # a rule with more than render.COMPACT_OVER held meetings: one line, each meeting a link by its date
+  compact_held: "{n} meetings, requested by {who}: {dates}"
+  compact_requestors: "{names}"
+  compact_others: [" and {n} other", " and {n} others"]
+  compact_no_show: "marked No Show: {names}"
+  compact_handouts: ["handouts posted for {n} of them, on the meeting's page", "handouts posted for {n} of them, on each meeting's page"]
 
   # OIRA's review queue (oira_digest/reviews.py): the week before the email's week, from reginfo.gov's review XML.
   # Reviews not already described above, one line for those alike in agency, stage, flags and conclusion.
