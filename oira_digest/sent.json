@@ -13,5 +13,10 @@
   "week": "2026-12-14",
   "head_rev": "f005df658f68c17632621311b9bdd46343858240",
   "base_rev": "d7714d3f30261785c81d08de6dc0e49da0c27cc0"
+ },
+ {
+  "week": "2026-12-21",
+  "head_rev": "77da1a2dfa9f8e0fd236f5bb413b2b15b0982bbf",
+  "base_rev": "f005df658f68c17632621311b9bdd46343858240"
  }
 ]
